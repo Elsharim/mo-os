@@ -459,9 +459,27 @@ async function handle(msg) {
   }
 }
 
+// Read-only key for Mo's desktop widgets (Übersicht on his Mac): it can only call these read tools.
+const WIDGET_TOOLS = ['food_and_weight', 'week', 'whoop', 'hevy', 'calls', 'summary', 'goals', 'disciplines'];
+function widgetAuthed(req) {
+  const tok = process.env.MOOS_WIDGET_TOKEN || '';
+  if (!tok) return false;
+  const h = String(req.headers.authorization || '');
+  const given = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+  const a = Buffer.from(given), b = Buffer.from(tok);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') { res.status(204).end(); return; }
-  if (!authed(req)) { res.status(401).json({ error: 'Unauthorized' }); return; }
+  const full = authed(req);
+  if (!full) {
+    if (!widgetAuthed(req)) { res.status(401).json({ error: 'Unauthorized' }); return; }
+    let b = req.body;
+    if (typeof b === 'string') { try { b = JSON.parse(b); } catch (_) { b = null; } }
+    const okCall = b && !Array.isArray(b) && b.method === 'tools/call' && b.params && WIDGET_TOOLS.includes(b.params.name);
+    if (!okCall) { res.status(403).json({ error: 'Widget key is read-only' }); return; }
+  }
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); res.status(405).json({ error: 'Use POST' }); return; }
 
   let body = req.body;
