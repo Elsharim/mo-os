@@ -213,9 +213,10 @@ const PLACE = { name: 'Los Angeles', lat: 34.0422, lon: -118.3293 }; // change w
 const COINS = { sol: 'Solana', eth: 'Ethereum', btc: 'Bitcoin' };
 const getJson = async (u) => { const r = await fetch(u, { headers: { 'User-Agent': 'mo-os' } }); if (!r.ok) throw new Error('fetch ' + r.status); return r.json(); };
 
-export const isSmallWidget = (k) => k === 'weather' || !!COINS[k];
+export const isSmallWidget = (k) => k === 'weather' || k === 'coin' || !!COINS[k];
 
 export async function renderSmall(kind) {
+  if (kind === 'coin') kind = Math.floor(Date.now() / 900000) % 2 ? 'btc' : 'sol'; // 'coin' takes turns: Solana, then Bitcoin, swapping every 15 minutes
   const W = 552, H = 552, s = W / 184, px = (n) => Math.round(n * s), P = px(15), B = Math.max(1, px(0.5));
   let kids;
   if (kind === 'weather') {
