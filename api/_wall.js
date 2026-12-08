@@ -80,8 +80,9 @@ async function loadFonts() {
 export async function renderWall(d, opts = {}) {
   // widget = one home screen widget instead of the whole lock screen: 'top' (medium: quote + calls) or 'main' (large: the rest)
   const wd = opts.widget === 'top' || opts.widget === 'main' ? opts.widget : null;
-  const W = wd ? 1092 : Math.min(2000, Math.max(600, Number(opts.w) || 1320));
-  const H = wd ? (wd === 'top' ? 510 : 1146) : Math.min(4000, Math.max(1200, Number(opts.h) || 2868));
+  const W = wd ? 1176 : Math.min(2000, Math.max(600, Number(opts.w) || 1320));
+  const H = wd ? (wd === 'top' ? 549 : 1173) : // measured on Mo's phone: the large widget is square, 392pt at 3x
+    Math.min(4000, Math.max(1200, Number(opts.h) || 2868));
   const full = opts.layout !== 'compact'; // full = every card, for a small lock screen clock. compact fits under the tall clock.
   const s = wd ? W / 364 : W / 402, px = (n) => Math.round(n * s);
   const top = wd ? 0 : px(Number(opts.top) || 0);
@@ -90,11 +91,11 @@ export async function renderWall(d, opts = {}) {
   // satori sizes are content-box, so take padding and border off the outer size
   const mono = !!(wd && opts.mono); // white on clear, for the iPhone's Clear icon style: the phone supplies the glass
   const glass = opts.bg !== 'black';
-  const tint = mono ? 'rgba(255,255,255,.07)' : !glass ? 'linear-gradient(160deg,#18181b,#0b0b0d)' : wd ? 'linear-gradient(165deg,rgba(255,255,255,.115),rgba(255,255,255,.045))' : 'linear-gradient(165deg,rgba(255,255,255,.09),rgba(0,0,0,.46))';
+  const tint = mono ? 'rgba(255,255,255,.07)' : !glass ? 'linear-gradient(160deg,#18181b,#0b0b0d)' : wd ? 'linear-gradient(165deg,rgba(255,255,255,.10),rgba(0,0,0,.34))' : 'linear-gradient(165deg,rgba(255,255,255,.09),rgba(0,0,0,.46))';
   const card = (w, hgt, ...kids) => ({ w, hgt, inner: h('div', { width: w - 2 * P - 2 * B, height: hgt - 2 * P - 2 * B, flexDirection: 'column', padding: P, borderRadius: px(24), background: tint, border: B + 'px solid rgba(255,255,255,' + (glass ? '.17' : '.10') + ')' }, ...kids) });
   const label = (t, color = DIM, right = null) => h('div', { justifyContent: 'space-between', fontSize: px(10.5), fontWeight: 600, letterSpacing: px(0.4), color }, h('div', {}, t.toUpperCase()), right ? h('div', { color: DIM, fontWeight: 400 }, right) : null);
   const big = (t, color, unit, size = 40) => h('div', { alignItems: 'baseline', fontSize: px(size), fontWeight: 300, letterSpacing: -px(1.2), lineHeight: 1.05, color, marginTop: px(2) }, h('div', {}, String(t)), unit ? h('div', { fontSize: px(size * 0.42), color: DIM, letterSpacing: 0, marginLeft: px(3) }, unit) : null);
-  const rowH = wd ? px(128) : px(full ? 106 : 98);
+  const rowH = wd ? px(120) : px(full ? 106 : 98);
 
   // calls
   const evs = d.events.slice(0, 2);
@@ -163,7 +164,7 @@ export async function renderWall(d, opts = {}) {
     h('div', { justifyContent: 'space-between', fontSize: px(11.5) }, h('div', { fontWeight: 600 }, name), h('div', {}, h('div', { fontWeight: 700, color: st(v, g) }, Math.round(v).toLocaleString('en-US')), h('div', { color: DIM, marginLeft: px(3) }, '/ ' + g.toLocaleString('en-US') + unit))),
     h('div', { height: px(5), borderRadius: px(5), background: FAINT, marginTop: px(4) }, v > 0 ? h('div', { width: Math.max(px(5), Math.round(barW * Math.min(1, v / g))), height: px(5), borderRadius: px(5), background: st(v, g) }) : null));
   const done = f.week.filter((x, i) => i < d.dow && x.cal > 0), avg = (k) => Math.round(done.reduce((a, x) => a + x[k], 0) / done.length);
-  const food = card(fullW, wd ? px(106) : px(96), label('Food today', '#ffb37a', done.length ? 'week avg ' + avg('cal').toLocaleString('en-US') + ' · ' + avg('pro') + 'g' : null),
+  const food = card(fullW, wd ? px(103) : px(96), label('Food today', '#ffb37a', done.length ? 'week avg ' + avg('cal').toLocaleString('en-US') + ' · ' + avg('pro') + 'g' : null),
     h('div', { flex: 1, justifyContent: 'space-between', alignItems: 'flex-end' },
       h('div', { flexDirection: 'column' }, bar('Calories', f.cal, f.cal_t, '', 0), bar('Protein', f.pro, f.pro_t, 'g', px(7))),
       h('div', {}, f.week.map((x, i) => { const r = x.cal / f.cal_t, today = i === d.dow; return h('div', { flexDirection: 'column', alignItems: 'center', width: px(13), marginLeft: px(6), opacity: i > d.dow ? 0.45 : 1 },
@@ -184,7 +185,7 @@ export async function renderWall(d, opts = {}) {
   let y = wd ? 0 : opts.top ? top : px(quoteText ? 322 : full ? 234 : 462);
   if (quoteText) placed.push(h('div', { position: 'absolute', left: px(34), top: px(205), width: W - 2 * px(34), justifyContent: 'center', textAlign: 'center', fontSize: px(qt.length > 110 ? 10.5 : qt.length > 70 ? 11.5 : 13), fontWeight: 600, lineHeight: 1.3, color: 'rgba(255,255,255,.9)', textShadow: `0 ${px(1)}px ${px(6)}px rgba(0,0,0,.55)` }, qt));
   // home screen widgets sit on the blurred home picture, cut from roughly where the widget lives on the page (pt on a 440 wide screen)
-  const SLOT = { main: [30, 92], top: [30, 530] }; // measured on Mo's phone: large on top, medium under it
+  const SLOT = { main: [24, 96], top: [24, 512] }; // measured on Mo's phone: large on top, medium under it
   const wx = wd ? SLOT[wd][0] * 3 : 0, wy = wd ? SLOT[wd][1] * 3 : 0;
   const put = (c, x) => placed.push(h('div', { position: 'absolute', left: x, top: y, width: c.w, height: c.hgt, borderRadius: px(24), overflow: 'hidden', ...(mono ? {} : { boxShadow: `0 ${px(8)}px ${px(22)}px rgba(0,0,0,.30)` }),
     ...(bg && !wd ? { backgroundImage: `url(${bg.blur})`, backgroundSize: `${W}px ${H}px`, backgroundPosition: `-${x}px -${y}px`, backgroundRepeat: 'no-repeat' } : {}) }, c.inner));
@@ -202,5 +203,6 @@ export async function renderWall(d, opts = {}) {
     return Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng());
   }
   const png = new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng();
+  if (wd) return Buffer.from(png); // widgets stay lossless so small text is sharp
   return sharp(png).jpeg({ quality: 90, chromaSubsampling: '4:4:4' }).toBuffer();
 }

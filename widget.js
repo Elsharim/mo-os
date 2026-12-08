@@ -185,7 +185,7 @@ module.exports = async function (KEY) {
   const pk = param.replace(/[^a-z]/g, "");
   if ((pk === "glass" || pk === "clear") && !fam.startsWith("accessory")) {
     const which = fam === "large" ? "main" : "top", clear = pk === "clear";
-    const fm = FileManager.local(), cache = fm.joinPath(fm.cacheDirectory(), "moos-" + pk + "-" + which + (clear ? ".png" : ".jpg"));
+    const fm = FileManager.local(), cache = fm.joinPath(fm.cacheDirectory(), "moos-" + pk + "-" + which + ".png");
     let img = null;
     try { const r = new Request(APP + "/api/wall?widget=" + which + (clear ? "&mono=1" : "")); r.headers = { Authorization: "Bearer " + KEY }; r.timeoutInterval = 20; img = await r.loadImage(); fm.writeImage(cache, img); }
     catch (e) { if (fm.fileExists(cache)) img = fm.readImage(cache); }
