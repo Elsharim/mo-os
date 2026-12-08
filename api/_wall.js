@@ -1,0 +1,152 @@
+// Draws Mo's phone wallpaper: a black screen with his day on it (calls, recovery, sleep, gym, bulk, food).
+// A Shortcut on the phone fetches /api/wall and sets it as the wallpaper. Read-only.
+import { readFile } from 'fs/promises';
+import satori from 'satori';
+import { Resvg } from '@resvg/resvg-js';
+import { whoopSummary } from './_whoop.js';
+import { healthSummary } from './_health.js';
+import { hevySummary } from './_hevy.js';
+import { calendarToday } from './_cal.js';
+
+const safe = (p) => p.catch((e) => ({ error: String((e && e.message) || e) }));
+const GREEN = '#9ee6bf', AMBER = '#f0d39a', RED = '#f0a4a4', DIM = 'rgba(255,255,255,.55)', FAINT = 'rgba(255,255,255,.14)';
+const rate = (r) => (r >= 0.95 ? GREEN : r >= 0.8 ? AMBER : RED);
+const pad = (n) => String(n).padStart(2, '0');
+const iso = (d) => d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+const t12 = (hm) => { if (!hm) return ''; let [h, m] = hm.split(':').map(Number); const ap = h < 12 ? 'AM' : 'PM'; h = h % 12 || 12; return h + ':' + pad(m) + ' ' + ap; };
+const offMin = (off) => { const m = /^([+-])(\d\d):(\d\d)$/.exec(off || ''); return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 0; };
+
+export async function wallData() {
+  const [whoop, food, hevy] = await Promise.all([safe(whoopSummary(8)), safe(healthSummary(9)), safe(hevySummary(30))]);
+  const tz = (whoop && !whoop.error && whoop.tz_offset) || '-08:00';
+  const cal = await safe(calendarToday(tz));
+  // "now" on Mo's own clock, read with the UTC getters
+  const now = new Date(Date.now() + offMin(tz) * 6e4);
+  const today = iso(now), dow = (now.getUTCDay() + 6) % 7;
+  const week = [...Array(7)].map((_, i) => iso(new Date(now.getTime() + (i - dow) * 864e5)));
+  const ev = (cal && !cal.error ? cal.events : []).filter((e) => !/^busy$|sleep|lights out/i.test(e.title));
+  const left = ev.filter((e) => !e.past);
+  const T = (food && food.targets) || {};
+  const fdays = Object.fromEntries(((food && food.days) || []).map((x) => [x.date, x]));
+  const gymDays = new Set(((hevy && hevy.workouts) || []).map((w) => w.date));
+  ((whoop && whoop.workouts) || []).forEach((w) => { if (/weight|strength|lift|powerlift/i.test(w.sport || '')) gymDays.add(w.date); });
+  const W = whoop && !whoop.error ? whoop : {};
+  const bulk = (food && food.food_plan && food.food_plan.bulk) || null;
+  return {
+    day: now.getUTCDate(), month: now.toLocaleString('en-US', { month: 'long', timeZone: 'UTC' }), weekday: now.toLocaleString('en-US', { weekday: 'long', timeZone: 'UTC' }),
+    time: t12(pad(now.getUTCHours()) + ':' + pad(now.getUTCMinutes())), dow,
+    calls_left: left.length, events: left.slice(0, 3).map((e) => ({ title: e.title, time: t12(e.start) + (e.end ? ' – ' + t12(e.end) : '') })),
+    recovery: (W.today && W.today.recovery) || null, strain: (W.today && W.today.strain && W.today.strain.strain) ?? null,
+    sleep: (W.today && W.today.sleep) || null,
+    nights: (W.sleep || []).slice(0, 7).reverse().map((s) => s.asleep_h || 0),
+    gym: week.map((k, i) => ({ done: gymDays.has(k), future: i > dow, today: i === dow })), gym_goal: T.workouts_per_week || 5,
+    bulk: bulk ? { lb: bulk.latest_weight_lb, start: bulk.start_weight_lb, goal: bulk.goal_weight_lb, wk: food.weekly_change_lb } : null,
+    food: { cal: (fdays[today] || {}).calories || 0, pro: (fdays[today] || {}).protein || 0, cal_t: T.calories || 3000, pro_t: T.protein || 150,
+      week: week.map((k) => ({ cal: (fdays[k] || {}).calories || 0, pro: (fdays[k] || {}).protein || 0 })) },
+    hour: now.getUTCHours() + now.getUTCMinutes() / 60
+  };
+}
+
+// tiny element helper: satori wants every box with children to be display:flex
+const h = (type, style, ...kids) => ({ type, props: { style: type === 'div' ? { display: 'flex', ...style } : style, children: kids.flat().filter((k) => k !== null && k !== undefined && k !== false) } });
+const el = (type, props) => ({ type, props });
+
+let fonts;
+async function loadFonts() {
+  if (!fonts) {
+    const files = [[300, new URL('./_fonts/inter-300.woff', import.meta.url)], [400, new URL('./_fonts/inter-400.woff', import.meta.url)], [600, new URL('./_fonts/inter-600.woff', import.meta.url)], [700, new URL('./_fonts/inter-700.woff', import.meta.url)]];
+    fonts = await Promise.all(files.map(async ([weight, url]) => ({ name: 'Inter', weight, style: 'normal', data: await readFile(url) })));
+  }
+  return fonts;
+}
+
+export async function renderWall(d, opts = {}) {
+  const W = Math.min(2000, Math.max(600, Number(opts.w) || 1320)), H = Math.min(4000, Math.max(1200, Number(opts.h) || 2868));
+  const full = opts.layout !== 'compact'; // full = every card, for a small lock screen clock. compact fits under the tall clock.
+  const s = W / 402, px = (n) => Math.round(n * s);
+  const top = px(Number(opts.top) || (full ? 262 : 462));
+  const gap = px(10), side = px(16), colW = Math.floor((W - 2 * side - gap) / 2), fullW = W - 2 * side;
+  const P = px(full ? 15 : 13), B = Math.max(1, px(0.5));
+  // satori sizes are content-box, so take padding and border off the outer size
+  const card = (w, hgt, ...kids) => h('div', { width: w - 2 * P - 2 * B, height: hgt - 2 * P - 2 * B, flexDirection: 'column', padding: P, borderRadius: px(24), background: 'linear-gradient(160deg,#18181b,#0b0b0d)', border: B + 'px solid rgba(255,255,255,.10)' }, ...kids);
+  const label = (t, color = DIM, right = null) => h('div', { justifyContent: 'space-between', fontSize: px(10.5), fontWeight: 600, letterSpacing: px(0.4), color }, h('div', {}, t.toUpperCase()), right ? h('div', { color: DIM, fontWeight: 400 }, right) : null);
+  const big = (t, color, unit, size = 40) => h('div', { alignItems: 'baseline', fontSize: px(size), fontWeight: 300, letterSpacing: -px(1.2), lineHeight: 1.05, color, marginTop: px(2) }, h('div', {}, String(t)), unit ? h('div', { fontSize: px(size * 0.42), color: DIM, letterSpacing: 0, marginLeft: px(3) }, unit) : null);
+  const rowH = px(full ? 112 : 98);
+
+  // calls
+  const evs = d.events.slice(0, full ? 3 : 2);
+  const calls = card(fullW, px(full ? 118 : 80),
+    h('div', { flex: 1 },
+      h('div', { flexDirection: 'column', width: px(96), justifyContent: 'space-between' },
+        h('div', { alignItems: 'baseline' }, h('div', { fontSize: px(full ? 40 : 30), fontWeight: 300, lineHeight: 1, letterSpacing: -px(1) }, String(d.day)), h('div', { fontSize: px(11.5), color: DIM, marginLeft: px(5) }, d.month.slice(0, 3))),
+        h('div', { fontSize: px(12), fontWeight: 600 }, d.calls_left + (d.calls_left === 1 ? ' call left' : ' calls left'))),
+      h('div', { flexDirection: 'column', flex: 1, justifyContent: 'center' },
+        evs.length ? evs.map((e, i) => h('div', { marginTop: i ? px(5) : 0, alignItems: 'stretch' },
+          h('div', { width: px(2.5), borderRadius: px(2), background: i === 0 ? '#c9b8ff' : 'rgba(255,255,255,.25)', marginRight: px(8) }),
+          h('div', { flexDirection: 'column', width: px(228) },
+            h('div', { fontSize: px(12), fontWeight: 600, lineHeight: 1.2 }, e.title.length > 34 ? e.title.slice(0, 33).trim() + '…' : e.title),
+            h('div', { fontSize: px(10), color: DIM, lineHeight: 1.2 }, e.time))))
+          : h('div', { fontSize: px(13), color: DIM }, 'Nothing left today'))));
+
+  // recovery ring
+  const rec = d.recovery, score = rec ? rec.score : null, rc = score == null ? DIM : score >= 67 ? GREEN : score >= 34 ? AMBER : RED;
+  const R = px(full ? 27 : 23), SW = px(5.5), box = 2 * R + SW + 2, C = 2 * Math.PI * R;
+  const ring = h('div', { position: 'relative', width: box, height: box, alignItems: 'center', justifyContent: 'center' },
+    el('svg', { width: box, height: box, viewBox: `0 0 ${box} ${box}`, style: { position: 'absolute', top: 0, left: 0 }, children: [
+      el('circle', { cx: box / 2, cy: box / 2, r: R, fill: 'none', stroke: 'rgba(255,255,255,0.14)', strokeWidth: SW }),
+      el('circle', { cx: box / 2, cy: box / 2, r: R, fill: 'none', stroke: rc, strokeWidth: SW, strokeLinecap: 'round', strokeDasharray: `${C * (score || 0) / 100} ${C}`, transform: `rotate(-90 ${box / 2} ${box / 2})` })] }),
+    h('div', { fontSize: px(full ? 16 : 14), fontWeight: 700 }, score == null ? '–' : score + '%'));
+  const stat = (k, v, u) => h('div', { flexDirection: 'column', marginBottom: px(4) }, h('div', { fontSize: px(8.5), color: DIM, letterSpacing: px(0.4) }, k), h('div', { alignItems: 'baseline', fontSize: px(14), fontWeight: 600 }, h('div', {}, v == null ? '–' : String(v)), u ? h('div', { fontSize: px(9), color: DIM, fontWeight: 400, marginLeft: px(2) }, u) : null));
+  const recovery = card(colW, rowH, label('Recovery'),
+    h('div', { flex: 1, alignItems: 'center', justifyContent: 'space-between', marginTop: px(3) }, ring,
+      h('div', { flexDirection: 'column' }, stat('STRAIN', d.strain), stat('HRV', rec && rec.hrv, 'ms')),
+      h('div', { flexDirection: 'column' }, stat('RHR', rec && rec.rhr, 'bpm'), stat('SLEEP', d.sleep && d.sleep.asleep_h, 'h'))));
+
+  // sleep (full layout only)
+  const sl = d.sleep, maxN = Math.max(9, ...d.nights);
+  const sleep = full && card(colW, rowH, label('Sleep', DIM, sl && sl.performance != null ? sl.performance + '%' : null),
+    h('div', { flex: 1, justifyContent: 'space-between' },
+      h('div', { flexDirection: 'column' }, big(sl ? sl.asleep_h : '–', sl ? (sl.asleep_h >= 7.5 ? GREEN : sl.asleep_h >= 6.5 ? AMBER : RED) : DIM, 'h'),
+        h('div', { fontSize: px(9.5), color: DIM, marginTop: px(2) }, sl ? t12(sl.bed.time).replace(/ (A|P)M/, (m) => m.trim().toLowerCase()) + ' – ' + t12(sl.woke.time).replace(/ (A|P)M/, (m) => m.trim().toLowerCase()) : '')),
+      h('div', { alignItems: 'flex-end', height: px(46), alignSelf: 'flex-end' }, d.nights.map((n) => h('div', { width: px(6), height: Math.max(px(3), Math.round(px(46) * n / maxN)), borderRadius: px(2), marginLeft: px(3), background: n >= 7.5 ? GREEN : n >= 6.5 ? AMBER : RED })))));
+
+  // gym (the compact layout also carries the weight)
+  const n = d.gym.filter((x) => x.done).length, exp = d.gym_goal * (d.dow + 1) / 7, b = d.bulk;
+  const gym = card(colW, rowH, label('Gym this week', DIM, !full && b ? b.lb + ' lb' : null),
+    big(n, n >= exp - 0.5 ? GREEN : n >= exp - 1.5 ? AMBER : RED, '/ ' + d.gym_goal, full ? 40 : 30),
+    h('div', { marginTop: 'auto', justifyContent: 'space-between' }, d.gym.map((x, i) => {
+      const missed = !x.done && !x.future && !x.today, bw = x.done || missed ? 0 : px(1.5), D = px(14);
+      return h('div', { flexDirection: 'column', alignItems: 'center' },
+        h('div', { width: D - 2 * bw, height: D - 2 * bw, borderRadius: px(8), background: x.done ? GREEN : missed ? 'rgba(240,164,164,.75)' : 'transparent', border: bw + 'px solid ' + (x.today ? 'rgba(255,255,255,.8)' : 'rgba(255,255,255,.22)') }),
+        h('div', { fontSize: px(8.5), marginTop: px(3), color: x.today ? '#fff' : DIM, fontWeight: x.today ? 700 : 400 }, 'MTWTFSS'[i]));
+    })));
+
+  // bulk (full layout only)
+  const bp = b ? Math.max(0, Math.min(1, (b.lb - b.start) / (b.goal - b.start))) : 0;
+  const bulk = full && card(colW, rowH, label('Bulk'),
+    big(b ? b.lb : '–', '#fff', 'lb'),
+    h('div', { flexDirection: 'column', marginTop: 'auto' },
+      h('div', { height: px(6), borderRadius: px(6), background: FAINT }, h('div', { width: Math.max(px(6), Math.round((colW - 2 * P) * bp)), height: px(6), borderRadius: px(6), background: GREEN })),
+      h('div', { justifyContent: 'space-between', fontSize: px(9.5), color: DIM, marginTop: px(4) }, h('div', {}, b ? String(b.start) : ''), h('div', { color: '#fff', fontWeight: 600 }, b && b.wk != null ? (b.wk >= 0 ? '+' : '') + b.wk + ' lb this week' : ''), h('div', {}, b ? String(b.goal) : ''))));
+
+  // food: today's two bars on the left, the week on the right
+  const f = d.food, paceNow = Math.max(0.05, Math.min(1, (d.hour - 9) / 14));
+  const st = (v, g) => { const r = g ? v / g : 0; return r >= paceNow - 0.08 ? GREEN : r >= paceNow - 0.25 ? AMBER : RED; };
+  const barW = px(196);
+  const bar = (name, v, g, unit, mt) => h('div', { flexDirection: 'column', marginTop: mt, width: barW },
+    h('div', { justifyContent: 'space-between', fontSize: px(11.5) }, h('div', { fontWeight: 600 }, name), h('div', {}, h('div', { fontWeight: 700, color: st(v, g) }, Math.round(v).toLocaleString('en-US')), h('div', { color: DIM, marginLeft: px(3) }, '/ ' + g.toLocaleString('en-US') + unit))),
+    h('div', { height: px(5), borderRadius: px(5), background: FAINT, marginTop: px(4) }, v > 0 ? h('div', { width: Math.max(px(5), Math.round(barW * Math.min(1, v / g))), height: px(5), borderRadius: px(5), background: st(v, g) }) : null));
+  const done = f.week.filter((x, i) => i < d.dow && x.cal > 0), avg = (k) => Math.round(done.reduce((a, x) => a + x[k], 0) / done.length);
+  const food = card(fullW, px(96), label('Food today', '#ffb37a', done.length ? 'week avg ' + avg('cal').toLocaleString('en-US') + ' · ' + avg('pro') + 'g' : null),
+    h('div', { flex: 1, justifyContent: 'space-between', alignItems: 'flex-end' },
+      h('div', { flexDirection: 'column' }, bar('Calories', f.cal, f.cal_t, '', 0), bar('Protein', f.pro, f.pro_t, 'g', px(7))),
+      h('div', {}, f.week.map((x, i) => { const r = x.cal / f.cal_t, today = i === d.dow; return h('div', { flexDirection: 'column', alignItems: 'center', width: px(13), marginLeft: px(6), opacity: i > d.dow ? 0.45 : 1 },
+        h('div', { width: px(13), height: px(34), borderRadius: px(3), background: 'rgba(255,255,255,.12)', alignItems: 'flex-end', overflow: 'hidden' }, x.cal > 0 ? h('div', { width: px(13), height: Math.round(px(34) * Math.min(1, r)), background: today ? st(x.cal, f.cal_t) : rate(r) }) : null),
+        h('div', { fontSize: px(8.5), marginTop: px(2), color: today ? '#fff' : DIM, fontWeight: today ? 700 : 400 }, 'MTWTFSS'[i])); }))));
+
+  const row = (...kids) => h('div', { justifyContent: 'space-between', marginTop: gap }, ...kids);
+  const tree = h('div', { width: W - 2 * side, height: H - top, background: '#000', color: '#fff', fontFamily: 'Inter', flexDirection: 'column', paddingLeft: side, paddingRight: side, paddingTop: top },
+    calls, full ? row(recovery, sleep) : row(recovery, gym), full ? row(gym, bulk) : null, h('div', { marginTop: gap }, food));
+  const svg = await satori(tree, { width: W, height: H, fonts: await loadFonts() });
+  return Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng());
+}

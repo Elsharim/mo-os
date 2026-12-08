@@ -2,6 +2,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@vercel/blob": "^2.8.0"
+    "@resvg/resvg-js": "^2.6.2",
+    "@vercel/blob": "^2.8.0",
+    "satori": "^0.64.3"
   }
 }
