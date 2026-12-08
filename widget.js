@@ -267,8 +267,13 @@ module.exports = async function (KEY) {
       const wi = fr.addImage(wc.getImage()); wi.imageSize = new Size(7 * WB + 6 * WG, WH + 14);
     } else if (kind === "top") {
       const q = D.quote && D.quote.t;
-      const qs = col(w); qs.size = new Size(0, 62); qs.addSpacer(); const qr = row(qs); tx(qr, q || "", q && q.length > 90 ? 13 : 15.5, "semi", C.text, 3); qr.addSpacer(); qs.addSpacer();
-      w.addSpacer(8); hline(w); w.addSpacer(10);
+      // the quote: a serif line with a soft violet quote mark, centred in its own space
+      const qs = row(w); qs.size = new Size(0, 66); qs.centerAlignContent();
+      const qm = qs.addText("\u201C"); qm.font = new Font("Georgia-Bold", 44); qm.textColor = new Color("#c9b8ff", 0.55);
+      qs.addSpacer(8);
+      const qt = qs.addText(q || ""); qt.font = new Font("Georgia", q && q.length > 110 ? 13.5 : q && q.length > 70 ? 15 : 17.5); qt.textColor = new Color("#f5f0ff"); qt.lineLimit = 3; qt.minimumScaleFactor = 0.7;
+      qs.addSpacer();
+      w.addSpacer(6); hline(w); w.addSpacer(9);
       const cr = row(w); cr.centerAlignContent();
       const cl = col(cr); cl.size = new Size(74, 64); cl.addSpacer(); tx(cl, D.calls_left, 32, "light"); tx(cl, D.calls_left === 1 ? "call left" : "calls left", 10.5, "regular", C.dim); cl.addSpacer();
       const ev = col(cr), evs = (D.events || []).slice(0, 2);
