@@ -88,8 +88,9 @@ export async function renderWall(d, opts = {}) {
   const gap = px(10), side = wd ? 0 : px(16), colW = Math.floor((W - 2 * side - gap) / 2), fullW = W - 2 * side;
   const P = px(full ? 15 : 13), B = Math.max(1, px(0.5));
   // satori sizes are content-box, so take padding and border off the outer size
+  const mono = !!(wd && opts.mono); // white on clear, for the iPhone's Clear icon style: the phone supplies the glass
   const glass = opts.bg !== 'black';
-  const tint = !glass ? 'linear-gradient(160deg,#18181b,#0b0b0d)' : wd ? 'linear-gradient(165deg,rgba(255,255,255,.115),rgba(255,255,255,.045))' : 'linear-gradient(165deg,rgba(78,64,132,.30),rgba(8,6,22,.56))';
+  const tint = mono ? 'rgba(255,255,255,.07)' : !glass ? 'linear-gradient(160deg,#18181b,#0b0b0d)' : wd ? 'linear-gradient(165deg,rgba(255,255,255,.115),rgba(255,255,255,.045))' : 'linear-gradient(165deg,rgba(78,64,132,.30),rgba(8,6,22,.56))';
   const card = (w, hgt, ...kids) => ({ w, hgt, inner: h('div', { width: w - 2 * P - 2 * B, height: hgt - 2 * P - 2 * B, flexDirection: 'column', padding: P, borderRadius: px(24), background: tint, border: B + 'px solid rgba(255,255,255,' + (glass ? '.17' : '.10') + ')' }, ...kids) });
   const label = (t, color = DIM, right = null) => h('div', { justifyContent: 'space-between', fontSize: px(10.5), fontWeight: 600, letterSpacing: px(0.4), color }, h('div', {}, t.toUpperCase()), right ? h('div', { color: DIM, fontWeight: 400 }, right) : null);
   const big = (t, color, unit, size = 40) => h('div', { alignItems: 'baseline', fontSize: px(size), fontWeight: 300, letterSpacing: -px(1.2), lineHeight: 1.05, color, marginTop: px(2) }, h('div', {}, String(t)), unit ? h('div', { fontSize: px(size * 0.42), color: DIM, letterSpacing: 0, marginLeft: px(3) }, unit) : null);
@@ -176,7 +177,7 @@ export async function renderWall(d, opts = {}) {
     h('div', { flex: 1, alignItems: 'center', fontSize: px(qt.length > 110 ? 11 : qt.length > 70 ? 12.5 : 14.5), fontWeight: 600, lineHeight: 1.25, color: '#f3ecff' }, qt)) : null;
 
   // lay the cards out by hand so each one knows where it sits: the glass is the blurred picture lined up behind it
-  const bg = glass ? await loadBg() : null;
+  const bg = glass && !mono ? await loadBg() : null;
   const placed = [];
   // lock screen: the quote is plain text in the sky under the clock, the cards start below the peak
   const quoteText = !wd && full && qt;
@@ -185,16 +186,21 @@ export async function renderWall(d, opts = {}) {
   // home screen widgets sit on the blurred home picture, cut from roughly where the widget lives on the page (pt on a 440 wide screen)
   const SLOT = { main: [30, 92], top: [30, 530] }; // measured on Mo's phone: large on top, medium under it
   const wx = wd ? SLOT[wd][0] * 3 : 0, wy = wd ? SLOT[wd][1] * 3 : 0;
-  const put = (c, x) => placed.push(h('div', { position: 'absolute', left: x, top: y, width: c.w, height: c.hgt, borderRadius: px(24), overflow: 'hidden', boxShadow: `0 ${px(8)}px ${px(22)}px rgba(0,0,0,.30)`,
+  const put = (c, x) => placed.push(h('div', { position: 'absolute', left: x, top: y, width: c.w, height: c.hgt, borderRadius: px(24), overflow: 'hidden', ...(mono ? {} : { boxShadow: `0 ${px(8)}px ${px(22)}px rgba(0,0,0,.30)` }),
     ...(bg && !wd ? { backgroundImage: `url(${bg.blur})`, backgroundSize: `${W}px ${H}px`, backgroundPosition: `-${x}px -${y}px`, backgroundRepeat: 'no-repeat' } : {}) }, c.inner));
   const line = (a, b2) => { if (!a) return; put(a, side); if (b2) put(b2, side + colW + gap); y += a.hgt + gap; };
   if (wd === 'top') { line(quote); line(calls); }
   else if (wd === 'main') { line(recovery, sleep); line(gym, bulk); line(food); }
   else { if (!quoteText) line(quote); line(calls); if (full) { line(recovery, sleep); line(gym, bulk); } else line(recovery, gym); line(food); }
-  const tree = h('div', { position: 'relative', width: W, height: H, backgroundColor: '#000', color: '#fff', fontFamily: 'Inter',
+  const tree = h('div', { position: 'relative', width: W, height: H, ...(mono ? {} : { backgroundColor: '#000' }), color: '#fff', fontFamily: 'Inter',
     ...(bg ? { backgroundImage: `url(${wd ? bg.home : bg.full})`, backgroundSize: wd ? '1320px 2868px' : `${W}px ${H}px`, backgroundPosition: `-${wx}px -${wy}px`, backgroundRepeat: 'no-repeat' } : {}) },
     wd && bg ? h('div', { position: 'absolute', left: 0, top: 0, width: W, height: H, backgroundColor: 'rgba(0,0,0,.2)' }) : null, ...placed);
-  const svg = await satori(tree, { width: W, height: H, fonts: await loadFonts() });
+  let svg = await satori(tree, { width: W, height: H, fonts: await loadFonts() });
+  if (mono) {
+    // every colour becomes white; only how solid it is carries meaning
+    svg = svg.replace(/#(9ee6bf|f0d39a|f0a4a4|ffb37a|c9b8ff|ffd29a|b9f5d0|9fd0ff|e3c9ff|ffb8d2|f3ecff)/gi, '#ffffff').replace(/rgba\(240,\s*164,\s*164,\s*\.75\)/g, 'rgba(255,255,255,.75)');
+    return Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng());
+  }
   const png = new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng();
   return sharp(png).jpeg({ quality: 90, chromaSubsampling: '4:4:4' }).toBuffer();
 }

@@ -181,14 +181,18 @@ module.exports = async function (KEY) {
   const param = String(args.widgetParameter || "").toLowerCase().trim();
   const w = new ListWidget(); w.url = APP; w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
   // "glass": the widget is a picture drawn by MO OS, same look as the lock screen. Medium = quote + calls, large = body + food.
-  if (param.replace(/[^a-z]/g, "") === "glass" && !fam.startsWith("accessory")) {
-    const which = fam === "large" ? "main" : "top";
-    const fm = FileManager.local(), cache = fm.joinPath(fm.cacheDirectory(), "moos-glass-" + which + ".jpg");
+  // "clear": the same cards in white on nothing, for the iPhone's Clear icon style (the phone supplies the glass).
+  const pk = param.replace(/[^a-z]/g, "");
+  if ((pk === "glass" || pk === "clear") && !fam.startsWith("accessory")) {
+    const which = fam === "large" ? "main" : "top", clear = pk === "clear";
+    const fm = FileManager.local(), cache = fm.joinPath(fm.cacheDirectory(), "moos-" + pk + "-" + which + (clear ? ".png" : ".jpg"));
     let img = null;
-    try { const r = new Request(APP + "/api/wall?widget=" + which); r.headers = { Authorization: "Bearer " + KEY }; r.timeoutInterval = 20; img = await r.loadImage(); fm.writeImage(cache, img); }
+    try { const r = new Request(APP + "/api/wall?widget=" + which + (clear ? "&mono=1" : "")); r.headers = { Authorization: "Bearer " + KEY }; r.timeoutInterval = 20; img = await r.loadImage(); fm.writeImage(cache, img); }
     catch (e) { if (fm.fileExists(cache)) img = fm.readImage(cache); }
-    w.backgroundColor = new Color("#000000");
-    if (img) w.backgroundImage = img; else { w.setPadding(14, 14, 14, 14); T(w, "MO OS", 14, P.orange, "heavy"); T(w, "can't reach it right now", 12, P.dim, "semi"); }
+    w.setPadding(0, 0, 0, 0);
+    if (!img) { w.setPadding(14, 14, 14, 14); T(w, "MO OS", 14, P.orange, "heavy"); T(w, "can't reach it right now", 12, P.dim, "semi"); }
+    else if (clear) { const i = w.addImage(img); i.applyFillingContentMode(); i.centerAlignImage(); }
+    else { w.backgroundColor = new Color("#000000"); w.backgroundImage = img; }
     if (config.runsInWidget) Script.setWidget(w); else if (fam === "large") await w.presentLarge(); else await w.presentMedium();
     Script.complete(); return;
   }

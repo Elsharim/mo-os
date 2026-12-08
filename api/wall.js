@@ -17,8 +17,8 @@ export default async function handler(req, res) {
   const tok = h.startsWith('Bearer ') ? h.slice(7).trim() : String(req.query.key || '');
   if (!(eq(tok, process.env.WIDGET_TOKEN) || eq(tok, process.env.MOOS_WIDGET_TOKEN))) { res.status(401).json({ error: 'Unauthorized' }); return; }
   try {
-    const img = await renderWall(await wallData(), { w: req.query.w, h: req.query.h, top: req.query.top, layout: req.query.layout, bg: req.query.bg, widget: req.query.widget });
-    res.setHeader('Content-Type', 'image/jpeg'); res.setHeader('Cache-Control', 'no-store');
+    const img = await renderWall(await wallData(), { w: req.query.w, h: req.query.h, top: req.query.top, layout: req.query.layout, bg: req.query.bg, widget: req.query.widget, mono: req.query.mono });
+    res.setHeader('Content-Type', img[0] === 0x89 ? 'image/png' : 'image/jpeg'); res.setHeader('Cache-Control', 'no-store');
     res.status(200).send(img);
   } catch (e) { res.status(500).json({ error: String((e && e.message) || e) }); }
 }
