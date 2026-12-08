@@ -183,8 +183,9 @@ module.exports = async function (KEY) {
   // "glass": the widget is a picture drawn by MO OS, same look as the lock screen. Medium = quote + calls, large = body + food.
   // "clear": the same cards in white on nothing, for the iPhone's Clear icon style (the phone supplies the glass).
   const pk = param.replace(/[^a-z]/g, "");
-  if ((pk === "glass" || pk === "clear") && !fam.startsWith("accessory")) {
-    const which = fam === "large" ? "main" : "top", clear = pk === "clear";
+  // small size: "glass weather", "glass sol", "glass eth", "glass btc"
+  if ((pk.startsWith("glass") || pk === "clear") && !fam.startsWith("accessory")) {
+    const which = fam === "small" ? (pk.slice(5) || "weather") : fam === "large" ? "main" : "top", clear = pk === "clear";
     const fm = FileManager.local(), cache = fm.joinPath(fm.cacheDirectory(), "moos-" + pk + "-" + which + ".png");
     let img = null;
     try { const r = new Request(APP + "/api/wall?widget=" + which + (clear ? "&mono=1" : "")); r.headers = { Authorization: "Bearer " + KEY }; r.timeoutInterval = 20; img = await r.loadImage(); fm.writeImage(cache, img); }
@@ -193,7 +194,7 @@ module.exports = async function (KEY) {
     if (!img) { w.setPadding(14, 14, 14, 14); T(w, "MO OS", 14, P.orange, "heavy"); T(w, "can't reach it right now", 12, P.dim, "semi"); }
     else if (clear) { const i = w.addImage(img); i.applyFillingContentMode(); i.centerAlignImage(); }
     else { w.backgroundColor = new Color("#000000"); w.backgroundImage = img; }
-    if (config.runsInWidget) Script.setWidget(w); else if (fam === "large") await w.presentLarge(); else await w.presentMedium();
+    if (config.runsInWidget) Script.setWidget(w); else if (fam === "large") await w.presentLarge(); else if (fam === "small") await w.presentSmall(); else await w.presentMedium();
     Script.complete(); return;
   }
   if (!d) { bg(w, P.ink2, P.ink); w.setPadding(14, 14, 14, 14); T(w, "MO OS", 14, P.orange, "heavy"); T(w, "can't reach it right now", 12, P.dim, "semi"); }

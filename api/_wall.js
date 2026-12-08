@@ -206,3 +206,46 @@ export async function renderWall(d, opts = {}) {
   if (wd) return Buffer.from(png); // widgets stay lossless so small text is sharp
   return sharp(png).jpeg({ quality: 90, chromaSubsampling: '4:4:4' }).toBuffer();
 }
+
+// ---- small home screen widgets in the same glass look: weather and a coin ----
+const WX = { 0: 'Clear', 1: 'Mostly clear', 2: 'Partly cloudy', 3: 'Cloudy', 45: 'Fog', 48: 'Fog', 51: 'Drizzle', 53: 'Drizzle', 55: 'Drizzle', 61: 'Rain', 63: 'Rain', 65: 'Heavy rain', 71: 'Snow', 73: 'Snow', 75: 'Snow', 80: 'Showers', 81: 'Showers', 82: 'Showers', 95: 'Storm', 96: 'Storm', 99: 'Storm' };
+const PLACE = { name: 'Los Angeles', lat: 34.0422, lon: -118.3293 }; // change when Mo moves
+const COINS = { sol: 'Solana', eth: 'Ethereum', btc: 'Bitcoin' };
+const getJson = async (u) => { const r = await fetch(u, { headers: { 'User-Agent': 'mo-os' } }); if (!r.ok) throw new Error('fetch ' + r.status); return r.json(); };
+
+export const isSmallWidget = (k) => k === 'weather' || !!COINS[k];
+
+export async function renderSmall(kind) {
+  const W = 552, H = 552, s = W / 184, px = (n) => Math.round(n * s), P = px(15), B = Math.max(1, px(0.5));
+  let kids;
+  if (kind === 'weather') {
+    const j = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${PLACE.lat}&longitude=${PLACE.lon}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
+    const c = j.current, code = c.weather_code, day = !!c.is_day, clear = code <= 1;
+    const dot = clear ? (day ? '#f6cf7a' : '#cfd3ff') : code <= 3 ? '#b9bdd0' : '#8fb7ff';
+    kids = [
+      h('div', { justifyContent: 'space-between', alignItems: 'center' }, h('div', { fontSize: px(11), fontWeight: 600, letterSpacing: px(0.4), color: DIM }, PLACE.name.toUpperCase()),
+        h('div', { width: px(16), height: px(16), borderRadius: px(8), background: dot })),
+      h('div', { fontSize: px(52), fontWeight: 300, letterSpacing: -px(2), lineHeight: 1.05, marginTop: px(4) }, Math.round(c.temperature_2m) + '°'),
+      h('div', { flexDirection: 'column', marginTop: 'auto' },
+        h('div', { fontSize: px(14), fontWeight: 600 }, clear && day ? 'Sunny' : (WX[code] || 'Weather')),
+        h('div', { fontSize: px(12), color: DIM, marginTop: px(2) }, 'H ' + Math.round(j.daily.temperature_2m_max[0]) + '°   L ' + Math.round(j.daily.temperature_2m_min[0]) + '°'))];
+  } else {
+    const sym = kind.toUpperCase();
+    const [st, candles] = await Promise.all([getJson(`https://api.exchange.coinbase.com/products/${sym}-USD/stats`), getJson(`https://api.exchange.coinbase.com/products/${sym}-USD/candles?granularity=3600`)]);
+    const last = Number(st.last), open = Number(st.open), ch = (last - open) / open * 100, up = ch >= 0, col = up ? GREEN : RED;
+    const pts = candles.slice(0, 25).map((c) => c[4]).reverse(), lo = Math.min(...pts), hi = Math.max(...pts), cw = W - 2 * P - 2 * B, chh = px(40);
+    const path = pts.map((v, i) => (i ? 'L' : 'M') + (i / (pts.length - 1) * cw).toFixed(1) + ' ' + (chh - (hi === lo ? 0.5 : (v - lo) / (hi - lo)) * (chh - px(4)) - px(2)).toFixed(1)).join(' ');
+    const money = last >= 1000 ? Math.round(last).toLocaleString('en-US') : last.toFixed(2);
+    kids = [
+      h('div', { justifyContent: 'space-between', alignItems: 'center' }, h('div', { fontSize: px(11), fontWeight: 600, letterSpacing: px(0.4), color: DIM }, COINS[kind].toUpperCase()), h('div', { fontSize: px(10.5), color: DIM }, '24h')),
+      h('div', { fontSize: px(money.length > 6 ? 30 : 36), fontWeight: 300, letterSpacing: -px(1), lineHeight: 1.1, marginTop: px(6) }, '$' + money),
+      h('div', { fontSize: px(13), fontWeight: 700, color: col, marginTop: px(3) }, (up ? '+' : '') + ch.toFixed(2) + '%'),
+      h('div', { marginTop: 'auto' }, el('svg', { width: cw, height: chh, viewBox: `0 0 ${cw} ${chh}`, children: [el('path', { d: path, fill: 'none', stroke: col, strokeWidth: px(2), strokeLinecap: 'round', strokeLinejoin: 'round' })] }))];
+  }
+  const bg = await loadBg(), SL = { weather: [24, 96] }, pos = SL[kind] || [24, 304];
+  const tree = h('div', { position: 'relative', width: W, height: H, color: '#fff', fontFamily: 'Inter', backgroundColor: '#000', backgroundImage: `url(${bg.home})`, backgroundSize: '1320px 2868px', backgroundPosition: `-${pos[0] * 3}px -${pos[1] * 3}px`, backgroundRepeat: 'no-repeat' },
+    h('div', { position: 'absolute', left: 0, top: 0, width: W, height: H, backgroundColor: 'rgba(0,0,0,.12)' }),
+    h('div', { position: 'absolute', left: 0, top: 0, width: W - 2 * P - 2 * B, height: H - 2 * P - 2 * B, padding: P, flexDirection: 'column', borderRadius: px(26), background: 'linear-gradient(165deg,rgba(255,255,255,.10),rgba(0,0,0,.34))', border: B + 'px solid rgba(255,255,255,.17)' }, ...kids));
+  const svg = await satori(tree, { width: W, height: H, fonts: await loadFonts() });
+  return Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng());
+}
