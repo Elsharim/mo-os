@@ -180,6 +180,119 @@ module.exports = async function (KEY) {
   const fam = config.widgetFamily || "large";
   const param = String(args.widgetParameter || "").toLowerCase().trim();
   const w = new ListWidget(); w.url = APP; w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+  // ---- "glass": native widgets. The phone draws the text itself, so it is as sharp as any Apple widget. ----
+  // large = recovery, sleep, gym, bulk, food · medium = quote + next calls · small = "glass weather" / "glass coin" (or sol, eth, btc)
+  const pk0 = param.replace(/[^a-z]/g, "");
+  if (pk0.startsWith("glass") && !fam.startsWith("accessory")) {
+    const C = { text: new Color("#ffffff"), dim: new Color("#ffffff", 0.56), faint: new Color("#ffffff", 0.14), line: new Color("#ffffff", 0.09), green: new Color("#9ee6bf"), amber: new Color("#f0d39a"), red: new Color("#f0a4a4"), orange: new Color("#ffb37a"), violet: new Color("#c9b8ff") };
+    const F = (size, wt) => wt === "light" ? Font.lightSystemFont(size) : wt === "semi" ? Font.semiboldSystemFont(size) : wt === "bold" ? Font.boldSystemFont(size) : wt === "medium" ? Font.mediumSystemFont(size) : Font.regularSystemFont(size);
+    const tx = (st, str, size, wt, color, lines) => { const t = st.addText(String(str)); t.font = F(size, wt); t.textColor = color || C.text; t.lineLimit = lines || 1; t.minimumScaleFactor = 0.6; return t; };
+    const row = (st) => { const r = st.addStack(); r.layoutHorizontally(); return r; };
+    const col = (st) => { const c = st.addStack(); c.layoutVertically(); return c; };
+    const lab = (st, a, b, color) => { const r = row(st); r.centerAlignContent(); tx(r, a.toUpperCase(), 10, "semi", color || C.dim); if (b) { r.addSpacer(); tx(r, b, 10, "regular", C.dim); } return r; };
+    const canvas = (w0, h0) => { const c = new DrawContext(); c.size = new Size(w0, h0); c.opaque = false; c.respectScreenScale = true; return c; };
+    const pill = (c, x, y, w0, h0, color) => { const p = new Path(); p.addRoundedRect(new Rect(x, y, Math.max(h0, w0), h0), h0 / 2, h0 / 2); c.addPath(p); c.setFillColor(color); c.fillPath(); };
+    const barImg = (w0, frac, color) => { const c = canvas(w0, 5); pill(c, 0, 0, w0, 5, C.faint); if (frac > 0) pill(c, 0, 0, Math.max(5, w0 * Math.min(1, frac)), 5, color); return c.getImage(); };
+    const hline = (st) => { const l = st.addStack(); l.size = new Size(0, 1); l.backgroundColor = C.line; l.addSpacer(); };
+    const good = (r) => r >= 0.95 ? C.green : r >= 0.8 ? C.amber : C.red;
+    const num = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    const kind = fam === "small" ? (pk0.slice(5) || "weather") : fam === "large" ? "main" : "top";
+    const dataKey = fam === "small" ? kind : "main", ck = "moos_native_" + dataKey;
+    let D = null;
+    try { const r = new Request(APP + "/api/wall?data=" + dataKey); r.headers = { Authorization: "Bearer " + KEY }; r.timeoutInterval = 20; D = await r.loadJSON(); if (D && !D.error) Keychain.set(ck, JSON.stringify(D)); else D = null; } catch (e) {}
+    if (!D) { try { D = JSON.parse(Keychain.get(ck)); } catch (e) {} }
+    const g = new LinearGradient(); g.colors = [new Color("#2a2634"), new Color("#15131b")]; g.locations = [0, 1]; g.startPoint = new Point(0, 0); g.endPoint = new Point(1, 1); w.backgroundGradient = g;
+    w.setPadding(15, 16, 15, 16);
+    if (!D) { tx(w, "MO OS", 14, "bold", C.orange); tx(w, "can't reach it right now", 12, "regular", C.dim); }
+    else if (kind === "main") {
+      const CW = 170, RH = 104;
+      const cell = (parent) => { const c = col(parent); c.size = new Size(CW, RH); return c; };
+      const vgap = (parent) => { parent.addSpacer(8); const l = parent.addStack(); l.size = new Size(1, RH - 8); l.backgroundColor = C.line; parent.addSpacer(8); };
+      // row 1: recovery | sleep
+      const r1 = row(w); r1.centerAlignContent();
+      const rec = cell(r1); lab(rec, "Recovery"); rec.addSpacer(8);
+      const rr = row(rec); rr.centerAlignContent();
+      const sc = D.recovery ? D.recovery.score : null, rcol = sc == null ? C.dim : sc >= 67 ? C.green : sc >= 34 ? C.amber : C.red;
+      const RS = 64, rc = canvas(RS, RS); rc.drawImageInRect(ring((sc || 0) / 100, rcol, C.faint, RS, 6), new Rect(0, 0, RS, RS));
+      rc.setFont(F(16, "bold")); rc.setTextColor(C.text); rc.setTextAlignedCenter(); rc.drawTextInRect(sc == null ? "–" : sc + "%", new Rect(0, RS / 2 - 10, RS, 22));
+      const ri = rr.addImage(rc.getImage()); ri.imageSize = new Size(RS, RS); rr.addSpacer(12);
+      const stats = col(rr); stats.size = new Size(CW - RS - 12, RS);
+      const stat = (k, v, u) => { const r = row(stats); r.bottomAlignContent(); tx(r, k, 9.5, "medium", C.dim); r.addSpacer(); tx(r, v == null ? "–" : v, 13.5, "semi"); if (u) { r.addSpacer(2); tx(r, u, 9, "regular", C.dim); } };
+      stat("STRAIN", D.strain); stats.addSpacer(); stat("HRV", D.recovery && D.recovery.hrv, "ms"); stats.addSpacer(); stat("RHR", D.recovery && D.recovery.rhr, "bpm");
+      rec.addSpacer();
+      vgap(r1);
+      const sl = cell(r1), S = D.sleep; lab(sl, "Sleep", S && S.performance != null ? S.performance + "%" : null); sl.addSpacer(4);
+      const sr = row(sl); sr.bottomAlignContent();
+      const sL = col(sr); const sn = row(sL); sn.bottomAlignContent();
+      tx(sn, S ? S.asleep_h : "–", 34, "light", S ? (S.asleep_h >= 7.5 ? C.green : S.asleep_h >= 6.5 ? C.amber : C.red) : C.dim); sn.addSpacer(3); tx(sn, "h", 15, "regular", C.dim);
+      const t12 = (hm) => { if (!hm) return ""; let [h0, m0] = hm.split(":").map(Number); const ap = h0 < 12 ? "am" : "pm"; h0 = h0 % 12 || 12; return h0 + ":" + String(m0).padStart(2, "0") + ap; };
+      sL.addSpacer(3); tx(sL, S ? t12(S.bed.time) + " – " + t12(S.woke.time) : "", 9.5, "regular", C.dim);
+      sr.addSpacer();
+      const nights = D.nights || [], mx = Math.max(9, ...nights), BW = 6, BG = 3, BH = 44, bc = canvas(nights.length * (BW + BG), BH);
+      nights.forEach((n, i) => { const hh = Math.max(4, BH * n / mx), p = new Path(); p.addRoundedRect(new Rect(i * (BW + BG), BH - hh, BW, hh), 2, 2); bc.addPath(p); bc.setFillColor(n >= 7.5 ? C.green : n >= 6.5 ? C.amber : C.red); bc.fillPath(); });
+      const bi = sr.addImage(bc.getImage()); bi.imageSize = new Size(nights.length * (BW + BG), BH);
+      sl.addSpacer();
+      w.addSpacer(7); hline(w); w.addSpacer(9);
+      // row 2: gym | bulk
+      const r2 = row(w); r2.centerAlignContent();
+      const gy = cell(r2); lab(gy, "Gym this week"); gy.addSpacer(2);
+      const n = D.gym.filter((x) => x.done).length, exp = D.gym_goal * (D.dow + 1) / 7;
+      const gn = row(gy); gn.bottomAlignContent(); tx(gn, n, 34, "light", n >= exp - 0.5 ? C.green : n >= exp - 1.5 ? C.amber : C.red); gn.addSpacer(4); tx(gn, "/ " + D.gym_goal, 15, "regular", C.dim);
+      gy.addSpacer();
+      const dc = canvas(CW, 30), dd = 15, step = (CW - dd) / 6;
+      D.gym.forEach((x, i) => { const missed = !x.done && !x.future && !x.today, cx = i * step; const p = new Path(); p.addEllipse(new Rect(cx + 0.75, 0.75, dd - 1.5, dd - 1.5)); dc.addPath(p);
+        if (x.done || missed) { dc.setFillColor(x.done ? C.green : new Color("#f0a4a4", 0.75)); dc.fillPath(); } else { dc.setStrokeColor(new Color("#ffffff", x.today ? 0.85 : 0.24)); dc.setLineWidth(1.5); dc.strokePath(); }
+        dc.setFont(F(8.5, x.today ? "bold" : "regular")); dc.setTextColor(x.today ? C.text : C.dim); dc.setTextAlignedCenter(); dc.drawTextInRect("MTWTFSS"[i], new Rect(cx - 4, 18, dd + 8, 12)); });
+      const di = gy.addImage(dc.getImage()); di.imageSize = new Size(CW, 30);
+      vgap(r2);
+      const bu = cell(r2), Bk = D.bulk; lab(bu, "Bulk"); bu.addSpacer(2);
+      const bn = row(bu); bn.bottomAlignContent(); tx(bn, Bk ? Bk.lb : "–", 34, "light"); bn.addSpacer(3); tx(bn, "lb", 15, "regular", C.dim);
+      bu.addSpacer();
+      const bp = Bk ? Math.max(0, Math.min(1, (Bk.lb - Bk.start) / (Bk.goal - Bk.start))) : 0; const pi = bu.addImage(barImg(CW, Math.max(0.03, bp), C.green)); pi.imageSize = new Size(CW, 5);
+      bu.addSpacer(5); const bl = row(bu); tx(bl, Bk ? Bk.start : "", 9.5, "regular", C.dim); bl.addSpacer(); tx(bl, Bk && Bk.wk != null ? (Bk.wk >= 0 ? "+" : "") + Bk.wk + " lb this week" : "", 9.5, "semi"); bl.addSpacer(); tx(bl, Bk ? Bk.goal : "", 9.5, "regular", C.dim);
+      w.addSpacer(9); hline(w); w.addSpacer(9);
+      // row 3: food
+      const f = D.food, pace = Math.max(0.05, Math.min(1, (D.hour - 9) / 14)), st = (v, t) => { const r = t ? v / t : 0; return r >= pace - 0.08 ? C.green : r >= pace - 0.25 ? C.amber : C.red; };
+      const done = f.week.filter((x, i) => i < D.dow && x.cal > 0), avg = (k) => Math.round(done.reduce((a, x) => a + x[k], 0) / done.length);
+      lab(w, "Food today", done.length ? "week avg " + num(avg("cal")) + " · " + avg("pro") + "g" : null, C.orange); w.addSpacer(8);
+      const fr = row(w); fr.bottomAlignContent();
+      const LW = 208, fl = col(fr); fl.size = new Size(LW, 62);
+      const frow = (name, v, t, unit) => { const r = row(fl); r.bottomAlignContent(); tx(r, name, 12.5, "semi"); r.addSpacer(); tx(r, num(v), 12.5, "bold", st(v, t)); r.addSpacer(3); tx(r, "/ " + num(t) + unit, 12.5, "regular", C.dim); fl.addSpacer(5); const im = fl.addImage(barImg(LW, v / t, st(v, t))); im.imageSize = new Size(LW, 5); };
+      frow("Calories", f.cal, f.cal_t, ""); fl.addSpacer(); frow("Protein", f.pro, f.pro_t, "g");
+      fr.addSpacer();
+      const WB = 13, WG = 6, WH = 36, wc = canvas(7 * WB + 6 * WG, WH + 14);
+      f.week.forEach((x, i) => { const r = x.cal / f.cal_t, today = i === D.dow, x0 = i * (WB + WG), fut = i > D.dow; let p = new Path(); p.addRoundedRect(new Rect(x0, 0, WB, WH), 3, 3); wc.addPath(p); wc.setFillColor(new Color("#ffffff", fut ? 0.06 : 0.13)); wc.fillPath();
+        if (x.cal > 0) { const hh = Math.max(4, WH * Math.min(1, r)); p = new Path(); p.addRoundedRect(new Rect(x0, WH - hh, WB, hh), 3, 3); wc.addPath(p); wc.setFillColor(today ? st(x.cal, f.cal_t) : good(r)); wc.fillPath(); }
+        wc.setFont(F(8.5, today ? "bold" : "regular")); wc.setTextColor(today ? C.text : new Color("#ffffff", fut ? 0.3 : 0.56)); wc.setTextAlignedCenter(); wc.drawTextInRect("MTWTFSS"[i], new Rect(x0 - 4, WH + 3, WB + 8, 12)); });
+      const wi = fr.addImage(wc.getImage()); wi.imageSize = new Size(7 * WB + 6 * WG, WH + 14);
+    } else if (kind === "top") {
+      const q = D.quote && D.quote.t;
+      const qs = col(w); qs.size = new Size(0, 62); qs.addSpacer(); const qr = row(qs); tx(qr, q || "", q && q.length > 90 ? 13 : 15.5, "semi", C.text, 3); qr.addSpacer(); qs.addSpacer();
+      w.addSpacer(8); hline(w); w.addSpacer(10);
+      const cr = row(w); cr.centerAlignContent();
+      const cl = col(cr); cl.size = new Size(74, 64); cl.addSpacer(); tx(cl, D.calls_left, 32, "light"); tx(cl, D.calls_left === 1 ? "call left" : "calls left", 10.5, "regular", C.dim); cl.addSpacer();
+      const ev = col(cr), evs = (D.events || []).slice(0, 2);
+      if (!evs.length) tx(ev, "Nothing left today", 13, "regular", C.dim);
+      evs.forEach((e, i) => { if (i) ev.addSpacer(6); const r = row(ev); r.centerAlignContent(); const b = r.addStack(); b.size = new Size(2.5, 28); b.backgroundColor = i ? new Color("#ffffff", 0.25) : C.violet; b.cornerRadius = 1.25; r.addSpacer(8);
+        const c = col(r); tx(c, e.title, 12.5, "semi"); tx(c, e.time, 10, "regular", C.dim); r.addSpacer(); });
+    } else if (D.kind === "weather") {
+      w.setPadding(15, 15, 15, 15);
+      const r = row(w); r.centerAlignContent(); tx(r, D.place.toUpperCase(), 10, "semi", C.dim); r.addSpacer();
+      const dc = canvas(14, 14), p = new Path(); p.addEllipse(new Rect(0, 0, 14, 14)); dc.addPath(p); dc.setFillColor(D.clear ? new Color(D.day ? "#f6cf7a" : "#cfd3ff") : D.cloudy ? new Color("#b9bdd0") : new Color("#8fb7ff")); dc.fillPath(); const im = r.addImage(dc.getImage()); im.imageSize = new Size(14, 14);
+      w.addSpacer(2); tx(w, D.temp + "°", 50, "light"); w.addSpacer(); tx(w, D.cond, 14, "semi"); w.addSpacer(2); tx(w, "H " + D.hi + "°   L " + D.lo + "°", 12, "regular", C.dim);
+    } else {
+      w.setPadding(15, 15, 15, 15);
+      const up = D.change >= 0, cc = up ? C.green : C.red;
+      const r = row(w); r.centerAlignContent(); tx(r, D.name.toUpperCase(), 10, "semi", C.dim); r.addSpacer(); tx(r, "24h", 10, "regular", C.dim);
+      w.addSpacer(4); tx(w, "$" + (D.price >= 1000 ? num(D.price) : D.price.toFixed(2)), 31, "light"); w.addSpacer(2); tx(w, (up ? "+" : "") + D.change.toFixed(2) + "%", 13, "bold", cc); w.addSpacer();
+      const SW = 150, SH = 42, sc2 = canvas(SW, SH), pts = D.pts || [], lo = Math.min(...pts), hi = Math.max(...pts), pth = new Path();
+      pts.forEach((v, i) => { const pt = new Point(i / (pts.length - 1) * SW, SH - 3 - (hi === lo ? 0.5 : (v - lo) / (hi - lo)) * (SH - 6)); i ? pth.addLine(pt) : pth.move(pt); });
+      sc2.addPath(pth); sc2.setStrokeColor(cc); sc2.setLineWidth(2); sc2.strokePath(); const si = w.addImage(sc2.getImage()); si.imageSize = new Size(SW, SH);
+    }
+    if (config.runsInWidget) Script.setWidget(w); else if (fam === "large") await w.presentLarge(); else if (fam === "small") await w.presentSmall(); else await w.presentMedium();
+    Script.complete(); return;
+  }
+
   // "glass": the widget is a picture drawn by MO OS, same look as the lock screen. Medium = quote + calls, large = body + food.
   // "clear": the same cards in white on nothing, for the iPhone's Clear icon style (the phone supplies the glass).
   const pk = param.replace(/[^a-z]/g, "");

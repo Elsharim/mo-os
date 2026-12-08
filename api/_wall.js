@@ -250,3 +250,18 @@ export async function renderSmall(kind) {
   const svg = await satori(tree, { width: W, height: H, fonts: await loadFonts() });
   return Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng());
 }
+
+// ---- the same numbers as plain data, for widgets the phone draws itself ----
+export async function smallData(kind) {
+  if (kind === 'coin') kind = Math.floor(Date.now() / 900000) % 2 ? 'btc' : 'sol';
+  if (kind === 'weather') {
+    const j = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${PLACE.lat}&longitude=${PLACE.lon}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
+    const c = j.current, clear = c.weather_code <= 1, day = !!c.is_day;
+    return { kind, place: PLACE.name, temp: Math.round(c.temperature_2m), cond: clear && day ? 'Sunny' : (WX[c.weather_code] || 'Weather'), hi: Math.round(j.daily.temperature_2m_max[0]), lo: Math.round(j.daily.temperature_2m_min[0]), day, clear, cloudy: c.weather_code > 1 && c.weather_code <= 3 };
+  }
+  if (!COINS[kind]) throw new Error('unknown widget');
+  const sym = kind.toUpperCase();
+  const [st, candles] = await Promise.all([getJson(`https://api.exchange.coinbase.com/products/${sym}-USD/stats`), getJson(`https://api.exchange.coinbase.com/products/${sym}-USD/candles?granularity=3600`)]);
+  const last = Number(st.last), open = Number(st.open);
+  return { kind, name: COINS[kind], price: last, change: (last - open) / open * 100, pts: candles.slice(0, 25).map((c) => c[4]).reverse() };
+}
