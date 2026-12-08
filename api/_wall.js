@@ -180,7 +180,7 @@ export async function renderWall(d, opts = {}) {
   let y = wd ? 0 : opts.top ? top : px(quoteText ? 322 : full ? 234 : 462);
   if (quoteText) placed.push(h('div', { position: 'absolute', left: px(34), top: px(205), width: W - 2 * px(34), justifyContent: 'center', textAlign: 'center', fontSize: px(qt.length > 110 ? 10.5 : qt.length > 70 ? 11.5 : 13), fontWeight: 600, lineHeight: 1.3, color: 'rgba(255,255,255,.9)', textShadow: `0 ${px(1)}px ${px(6)}px rgba(0,0,0,.55)` }, qt));
   // home screen widgets sit on the blurred home picture, cut from roughly where the widget lives on the page (pt on a 440 wide screen)
-  const SLOT = { top: [30, 84], main: [30, 300] };
+  const SLOT = { main: [30, 92], top: [30, 530] }; // measured on Mo's phone: large on top, medium under it
   const wx = wd ? SLOT[wd][0] * 3 : 0, wy = wd ? SLOT[wd][1] * 3 : 0;
   const put = (c, x) => placed.push(h('div', { position: 'absolute', left: x, top: y, width: c.w, height: c.hgt, borderRadius: px(24), overflow: 'hidden', boxShadow: `0 ${px(8)}px ${px(22)}px rgba(0,0,0,.30)`,
     ...(bg && !wd ? { backgroundImage: `url(${bg.blur})`, backgroundSize: `${W}px ${H}px`, backgroundPosition: `-${x}px -${y}px`, backgroundRepeat: 'no-repeat' } : {}) }, c.inner));
@@ -189,7 +189,8 @@ export async function renderWall(d, opts = {}) {
   else if (wd === 'main') { line(recovery, sleep); line(gym, bulk); line(food); }
   else { if (!quoteText) line(quote); line(calls); if (full) { line(recovery, sleep); line(gym, bulk); } else line(recovery, gym); line(food); }
   const tree = h('div', { position: 'relative', width: W, height: H, backgroundColor: '#000', color: '#fff', fontFamily: 'Inter',
-    ...(bg ? { backgroundImage: `url(${wd ? bg.home : bg.full})`, backgroundSize: wd ? '1320px 2868px' : `${W}px ${H}px`, backgroundPosition: `-${wx}px -${wy}px`, backgroundRepeat: 'no-repeat' } : {}) }, ...placed);
+    ...(bg ? { backgroundImage: `url(${wd ? bg.home : bg.full})`, backgroundSize: wd ? '1320px 2868px' : `${W}px ${H}px`, backgroundPosition: `-${wx}px -${wy}px`, backgroundRepeat: 'no-repeat' } : {}) },
+    wd && bg ? h('div', { position: 'absolute', left: 0, top: 0, width: W, height: H, backgroundColor: 'rgba(0,0,0,.2)' }) : null, ...placed);
   const svg = await satori(tree, { width: W, height: H, fonts: await loadFonts() });
   const png = new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng();
   return sharp(png).jpeg({ quality: 90, chromaSubsampling: '4:4:4' }).toBuffer();
