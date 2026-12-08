@@ -7,6 +7,7 @@ import { whoopSummary } from './_whoop.js';
 import { healthSummary } from './_health.js';
 import { hevySummary } from './_hevy.js';
 import { calendarToday } from './_cal.js';
+import QUOTES from './_quotes.js';
 
 const safe = (p) => p.catch((e) => ({ error: String((e && e.message) || e) }));
 const GREEN = '#9ee6bf', AMBER = '#f0d39a', RED = '#f0a4a4', DIM = 'rgba(255,255,255,.55)', FAINT = 'rgba(255,255,255,.14)';
@@ -45,6 +46,7 @@ export async function wallData() {
     bulk: bulk ? { lb: bulk.latest_weight_lb, start: bulk.start_weight_lb, goal: bulk.goal_weight_lb, wk: food.weekly_change_lb } : null,
     food: { cal: (fdays[today] || {}).calories || 0, pro: (fdays[today] || {}).protein || 0, cal_t: T.calories || 3000, pro_t: T.protein || 150,
       week: week.map((k) => ({ cal: (fdays[k] || {}).calories || 0, pro: (fdays[k] || {}).protein || 0 })) },
+    quote: QUOTES.length ? QUOTES[Math.floor(Date.now() / 3600000) % QUOTES.length] : null, // same pick as the desktop, changes hourly
     hour: now.getUTCHours() + now.getUTCMinutes() / 60
   };
 }
@@ -66,21 +68,21 @@ export async function renderWall(d, opts = {}) {
   const W = Math.min(2000, Math.max(600, Number(opts.w) || 1320)), H = Math.min(4000, Math.max(1200, Number(opts.h) || 2868));
   const full = opts.layout !== 'compact'; // full = every card, for a small lock screen clock. compact fits under the tall clock.
   const s = W / 402, px = (n) => Math.round(n * s);
-  const top = px(Number(opts.top) || (full ? 262 : 462));
+  const top = px(Number(opts.top) || (full ? 234 : 462));
   const gap = px(10), side = px(16), colW = Math.floor((W - 2 * side - gap) / 2), fullW = W - 2 * side;
   const P = px(full ? 15 : 13), B = Math.max(1, px(0.5));
   // satori sizes are content-box, so take padding and border off the outer size
   const card = (w, hgt, ...kids) => h('div', { width: w - 2 * P - 2 * B, height: hgt - 2 * P - 2 * B, flexDirection: 'column', padding: P, borderRadius: px(24), background: 'linear-gradient(160deg,#18181b,#0b0b0d)', border: B + 'px solid rgba(255,255,255,.10)' }, ...kids);
   const label = (t, color = DIM, right = null) => h('div', { justifyContent: 'space-between', fontSize: px(10.5), fontWeight: 600, letterSpacing: px(0.4), color }, h('div', {}, t.toUpperCase()), right ? h('div', { color: DIM, fontWeight: 400 }, right) : null);
   const big = (t, color, unit, size = 40) => h('div', { alignItems: 'baseline', fontSize: px(size), fontWeight: 300, letterSpacing: -px(1.2), lineHeight: 1.05, color, marginTop: px(2) }, h('div', {}, String(t)), unit ? h('div', { fontSize: px(size * 0.42), color: DIM, letterSpacing: 0, marginLeft: px(3) }, unit) : null);
-  const rowH = px(full ? 112 : 98);
+  const rowH = px(full ? 106 : 98);
 
   // calls
-  const evs = d.events.slice(0, full ? 3 : 2);
-  const calls = card(fullW, px(full ? 118 : 80),
+  const evs = d.events.slice(0, 2);
+  const calls = card(fullW, px(full ? 84 : 80),
     h('div', { flex: 1 },
       h('div', { flexDirection: 'column', width: px(96), justifyContent: 'space-between' },
-        h('div', { alignItems: 'baseline' }, h('div', { fontSize: px(full ? 40 : 30), fontWeight: 300, lineHeight: 1, letterSpacing: -px(1) }, String(d.day)), h('div', { fontSize: px(11.5), color: DIM, marginLeft: px(5) }, d.month.slice(0, 3))),
+        h('div', { alignItems: 'baseline' }, h('div', { fontSize: px(30), fontWeight: 300, lineHeight: 1, letterSpacing: -px(1) }, String(d.day)), h('div', { fontSize: px(11.5), color: DIM, marginLeft: px(5) }, d.month.slice(0, 3))),
         h('div', { fontSize: px(12), fontWeight: 600 }, d.calls_left + (d.calls_left === 1 ? ' call left' : ' calls left'))),
       h('div', { flexDirection: 'column', flex: 1, justifyContent: 'center' },
         evs.length ? evs.map((e, i) => h('div', { marginTop: i ? px(5) : 0, alignItems: 'stretch' },
@@ -146,9 +148,15 @@ export async function renderWall(d, opts = {}) {
         h('div', { width: px(13), height: px(34), borderRadius: px(3), background: 'rgba(255,255,255,.12)', alignItems: 'flex-end', overflow: 'hidden' }, x.cal > 0 ? h('div', { width: px(13), height: Math.round(px(34) * Math.min(1, r)), background: today ? st(x.cal, f.cal_t) : rate(r) }) : null),
         h('div', { fontSize: px(8.5), marginTop: px(2), color: today ? '#fff' : DIM, fontWeight: today ? 700 : 400 }, 'MTWTFSS'[i])); }))));
 
+  // quote (full layout only)
+  const qt = d.quote && d.quote.t, QC = { Reminder: '#ffd29a', Affirmation: '#b9f5d0', Kickstarter: '#9fd0ff', Manifest: '#e3c9ff', Identity: '#ffb8d2' };
+  const quote = full && qt ? card(fullW, px(78),
+    h('div', { fontSize: px(9), fontWeight: 600, letterSpacing: px(0.4), color: QC[d.quote.c] || DIM }, String(d.quote.c || 'Reminder').toUpperCase()),
+    h('div', { flex: 1, alignItems: 'center', fontSize: px(qt.length > 110 ? 11 : qt.length > 70 ? 12.5 : 14.5), fontWeight: 600, lineHeight: 1.25, color: '#f3ecff' }, qt)) : null;
+
   const row = (...kids) => h('div', { justifyContent: 'space-between', marginTop: gap }, ...kids);
   const tree = h('div', { width: W - 2 * side, height: H - top, background: '#000', color: '#fff', fontFamily: 'Inter', flexDirection: 'column', paddingLeft: side, paddingRight: side, paddingTop: top },
-    calls, full ? row(recovery, sleep) : row(recovery, gym), full ? row(gym, bulk) : null, h('div', { marginTop: gap }, food));
+    quote, quote ? h('div', { marginTop: gap }, calls) : calls, full ? row(recovery, sleep) : row(recovery, gym), full ? row(gym, bulk) : null, h('div', { marginTop: gap }, food));
   const svg = await satori(tree, { width: W, height: H, fonts: await loadFonts() });
   return Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng());
 }
