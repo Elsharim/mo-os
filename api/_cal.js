@@ -78,7 +78,8 @@ const offMin = (off) => {
 const hhmm = (ms, off) => new Date(ms + offMin(off) * 6e4).toISOString().slice(11, 16);
 
 // Events in Mo's "day": local 5am today to 5am tomorrow (his calls run late).
-export async function calendarToday(tzOffset) {
+// dayStartHour: the day normally rolls over at 5am (late nights still count as yesterday); the wallpaper passes 0 for a plain calendar day.
+export async function calendarToday(tzOffset, dayStartHour = 5) {
   const now0 = Date.now();
   // Preferred: Google Calendar connected directly. Falls back to whatever the old
   // Apps Script pushed, then to the iCal link.
@@ -99,7 +100,7 @@ export async function calendarToday(tzOffset) {
   }
   const now = Date.now(), om = offMin(tzOffset) * 6e4;
   const localNow = new Date(now + om);
-  let dayStart = Date.UTC(localNow.getUTCFullYear(), localNow.getUTCMonth(), localNow.getUTCDate(), 5) - om;
+  let dayStart = Date.UTC(localNow.getUTCFullYear(), localNow.getUTCMonth(), localNow.getUTCDate(), dayStartHour) - om;
   if (now < dayStart) dayStart -= 864e5;
   const dayEnd = dayStart + 864e5;
   const events = raw

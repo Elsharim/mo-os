@@ -19,12 +19,14 @@ const offMin = (off) => { const m = /^([+-])(\d\d):(\d\d)$/.exec(off || ''); ret
 export async function wallData() {
   const [whoop, food, hevy] = await Promise.all([safe(whoopSummary(8)), safe(healthSummary(9)), safe(hevySummary(30))]);
   const tz = (whoop && !whoop.error && whoop.tz_offset) || '-08:00';
-  const cal = await safe(calendarToday(tz));
+  const cal = await safe(calendarToday(tz, 0));
   // "now" on Mo's own clock, read with the UTC getters
   const now = new Date(Date.now() + offMin(tz) * 6e4);
   const today = iso(now), dow = (now.getUTCDay() + 6) % 7;
   const week = [...Array(7)].map((_, i) => iso(new Date(now.getTime() + (i - dow) * 864e5)));
-  const ev = (cal && !cal.error ? cal.events : []).filter((e) => !/^busy$|sleep|lights out/i.test(e.title));
+  const skip = /^(sleep|wake|xx|lunch|gym|food|eat|dinner|breakfast|snack|night|morning|block|busy|focus|flex|personal|commute|prayer|walk)\b|blocked|no calls before|flex block|routine|lights out/i;
+  const clean = (t) => String(t || '').replace(/^[^A-Za-z0-9]+/, '').trim();
+  const ev = (cal && !cal.error ? cal.events : []).map((e) => ({ ...e, title: clean(e.title) })).filter((e) => e.title && !skip.test(e.title));
   const left = ev.filter((e) => !e.past);
   const T = (food && food.targets) || {};
   const fdays = Object.fromEntries(((food && food.days) || []).map((x) => [x.date, x]));
