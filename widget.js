@@ -2,6 +2,7 @@
 // One script, every size. Widget Parameter (long press > Edit Widget > Parameter) picks a view on ANY size:
 //   food | gym | next | now | smart (what matters right now) | today | day (timeline)
 //   blank = small: smart, medium: today, large: day
+//   glass = a picture in the lock screen's glass look (medium: quote + calls, large: recovery, sleep, gym, bulk, food)
 const URL = "https://mo-os-omega.vercel.app/api/life?view=glance";
 const APP = "https://mo-os-omega.vercel.app";
 
@@ -179,6 +180,18 @@ module.exports = async function (KEY) {
   const fam = config.widgetFamily || "large";
   const param = String(args.widgetParameter || "").toLowerCase().trim();
   const w = new ListWidget(); w.url = APP; w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+  // "glass": the widget is a picture drawn by MO OS, same look as the lock screen. Medium = quote + calls, large = body + food.
+  if (param.replace(/[^a-z]/g, "") === "glass" && !fam.startsWith("accessory")) {
+    const which = fam === "large" ? "main" : "top";
+    const fm = FileManager.local(), cache = fm.joinPath(fm.cacheDirectory(), "moos-glass-" + which + ".jpg");
+    let img = null;
+    try { const r = new Request(APP + "/api/wall?widget=" + which); r.headers = { Authorization: "Bearer " + KEY }; r.timeoutInterval = 20; img = await r.loadImage(); fm.writeImage(cache, img); }
+    catch (e) { if (fm.fileExists(cache)) img = fm.readImage(cache); }
+    w.backgroundColor = new Color("#000000");
+    if (img) w.backgroundImage = img; else { w.setPadding(14, 14, 14, 14); T(w, "MO OS", 14, P.orange, "heavy"); T(w, "can't reach it right now", 12, P.dim, "semi"); }
+    if (config.runsInWidget) Script.setWidget(w); else if (fam === "large") await w.presentLarge(); else await w.presentMedium();
+    Script.complete(); return;
+  }
   if (!d) { bg(w, P.ink2, P.ink); w.setPadding(14, 14, 14, 14); T(w, "MO OS", 14, P.orange, "heavy"); T(w, "can't reach it right now", 12, P.dim, "semi"); }
   else if (fam.startsWith("accessory")) lock(w, d, fam);
   else {

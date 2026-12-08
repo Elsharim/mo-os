@@ -74,22 +74,25 @@ async function loadFonts() {
 }
 
 export async function renderWall(d, opts = {}) {
-  const W = Math.min(2000, Math.max(600, Number(opts.w) || 1320)), H = Math.min(4000, Math.max(1200, Number(opts.h) || 2868));
+  // widget = one home screen widget instead of the whole lock screen: 'top' (medium: quote + calls) or 'main' (large: the rest)
+  const wd = opts.widget === 'top' || opts.widget === 'main' ? opts.widget : null;
+  const W = wd ? 1092 : Math.min(2000, Math.max(600, Number(opts.w) || 1320));
+  const H = wd ? (wd === 'top' ? 510 : 1146) : Math.min(4000, Math.max(1200, Number(opts.h) || 2868));
   const full = opts.layout !== 'compact'; // full = every card, for a small lock screen clock. compact fits under the tall clock.
-  const s = W / 402, px = (n) => Math.round(n * s);
-  const top = px(Number(opts.top) || (full ? 234 : 462));
-  const gap = px(10), side = px(16), colW = Math.floor((W - 2 * side - gap) / 2), fullW = W - 2 * side;
+  const s = wd ? W / 364 : W / 402, px = (n) => Math.round(n * s);
+  const top = wd ? 0 : px(Number(opts.top) || (full ? 234 : 462));
+  const gap = px(10), side = wd ? 0 : px(16), colW = Math.floor((W - 2 * side - gap) / 2), fullW = W - 2 * side;
   const P = px(full ? 15 : 13), B = Math.max(1, px(0.5));
   // satori sizes are content-box, so take padding and border off the outer size
   const glass = opts.bg !== 'black';
   const card = (w, hgt, ...kids) => ({ w, hgt, inner: h('div', { width: w - 2 * P - 2 * B, height: hgt - 2 * P - 2 * B, flexDirection: 'column', padding: P, borderRadius: px(24), background: glass ? 'linear-gradient(160deg,rgba(46,36,84,.38),rgba(10,7,26,.56))' : 'linear-gradient(160deg,#18181b,#0b0b0d)', border: B + 'px solid rgba(255,255,255,' + (glass ? '.16' : '.10') + ')' }, ...kids) });
   const label = (t, color = DIM, right = null) => h('div', { justifyContent: 'space-between', fontSize: px(10.5), fontWeight: 600, letterSpacing: px(0.4), color }, h('div', {}, t.toUpperCase()), right ? h('div', { color: DIM, fontWeight: 400 }, right) : null);
   const big = (t, color, unit, size = 40) => h('div', { alignItems: 'baseline', fontSize: px(size), fontWeight: 300, letterSpacing: -px(1.2), lineHeight: 1.05, color, marginTop: px(2) }, h('div', {}, String(t)), unit ? h('div', { fontSize: px(size * 0.42), color: DIM, letterSpacing: 0, marginLeft: px(3) }, unit) : null);
-  const rowH = px(full ? 106 : 98);
+  const rowH = wd ? px(128) : px(full ? 106 : 98);
 
   // calls
   const evs = d.events.slice(0, 2);
-  const calls = card(fullW, px(full ? 84 : 80),
+  const calls = card(fullW, wd ? px(82) : px(full ? 84 : 80),
     h('div', { flex: 1 },
       h('div', { flexDirection: 'column', width: px(96), justifyContent: 'space-between' },
         h('div', { alignItems: 'baseline' }, h('div', { fontSize: px(30), fontWeight: 300, lineHeight: 1, letterSpacing: -px(1) }, String(d.day)), h('div', { fontSize: px(11.5), color: DIM, marginLeft: px(5) }, d.month.slice(0, 3))),
@@ -151,7 +154,7 @@ export async function renderWall(d, opts = {}) {
     h('div', { justifyContent: 'space-between', fontSize: px(11.5) }, h('div', { fontWeight: 600 }, name), h('div', {}, h('div', { fontWeight: 700, color: st(v, g) }, Math.round(v).toLocaleString('en-US')), h('div', { color: DIM, marginLeft: px(3) }, '/ ' + g.toLocaleString('en-US') + unit))),
     h('div', { height: px(5), borderRadius: px(5), background: FAINT, marginTop: px(4) }, v > 0 ? h('div', { width: Math.max(px(5), Math.round(barW * Math.min(1, v / g))), height: px(5), borderRadius: px(5), background: st(v, g) }) : null));
   const done = f.week.filter((x, i) => i < d.dow && x.cal > 0), avg = (k) => Math.round(done.reduce((a, x) => a + x[k], 0) / done.length);
-  const food = card(fullW, px(96), label('Food today', '#ffb37a', done.length ? 'week avg ' + avg('cal').toLocaleString('en-US') + ' · ' + avg('pro') + 'g' : null),
+  const food = card(fullW, wd ? px(106) : px(96), label('Food today', '#ffb37a', done.length ? 'week avg ' + avg('cal').toLocaleString('en-US') + ' · ' + avg('pro') + 'g' : null),
     h('div', { flex: 1, justifyContent: 'space-between', alignItems: 'flex-end' },
       h('div', { flexDirection: 'column' }, bar('Calories', f.cal, f.cal_t, '', 0), bar('Protein', f.pro, f.pro_t, 'g', px(7))),
       h('div', {}, f.week.map((x, i) => { const r = x.cal / f.cal_t, today = i === d.dow; return h('div', { flexDirection: 'column', alignItems: 'center', width: px(13), marginLeft: px(6), opacity: i > d.dow ? 0.45 : 1 },
@@ -167,12 +170,16 @@ export async function renderWall(d, opts = {}) {
   // lay the cards out by hand so each one knows where it sits: the glass is the blurred picture lined up behind it
   const bg = glass ? await loadBg() : null;
   const placed = []; let y = top;
+  // in a widget the glass still shows a piece of the picture, taken from where the card would sit on the lock screen
+  const BW = wd ? 1320 : W, BH = wd ? 2868 : H, ox = wd ? 48 : 0, oy = wd ? (wd === 'top' ? 700 : 1260) : 0;
   const put = (c, x) => placed.push(h('div', { position: 'absolute', left: x, top: y, width: c.w, height: c.hgt, borderRadius: px(24), overflow: 'hidden',
-    ...(bg ? { backgroundImage: `url(${bg.blur})`, backgroundSize: `${W}px ${H}px`, backgroundPosition: `-${x}px -${y}px`, backgroundRepeat: 'no-repeat' } : {}) }, c.inner));
+    ...(bg ? { backgroundImage: `url(${bg.blur})`, backgroundSize: `${BW}px ${BH}px`, backgroundPosition: `-${x + ox}px -${y + oy}px`, backgroundRepeat: 'no-repeat' } : {}) }, c.inner));
   const line = (a, b2) => { if (!a) return; put(a, side); if (b2) put(b2, side + colW + gap); y += a.hgt + gap; };
-  line(quote); line(calls); if (full) { line(recovery, sleep); line(gym, bulk); } else line(recovery, gym); line(food);
+  if (wd === 'top') { line(quote); line(calls); }
+  else if (wd === 'main') { line(recovery, sleep); line(gym, bulk); line(food); }
+  else { line(quote); line(calls); if (full) { line(recovery, sleep); line(gym, bulk); } else line(recovery, gym); line(food); }
   const tree = h('div', { position: 'relative', width: W, height: H, backgroundColor: '#000', color: '#fff', fontFamily: 'Inter',
-    ...(bg ? { backgroundImage: `url(${bg.full})`, backgroundSize: `${W}px ${H}px`, backgroundRepeat: 'no-repeat' } : {}) }, ...placed);
+    ...(bg && !wd ? { backgroundImage: `url(${bg.full})`, backgroundSize: `${W}px ${H}px`, backgroundRepeat: 'no-repeat' } : {}) }, ...placed);
   const svg = await satori(tree, { width: W, height: H, fonts: await loadFonts() });
   const png = new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng();
   return sharp(png).jpeg({ quality: 90, chromaSubsampling: '4:4:4' }).toBuffer();
