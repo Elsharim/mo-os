@@ -189,14 +189,16 @@ module.exports = async function (KEY) {
     const tx = (st, str, size, wt, color, lines) => { const t = st.addText(String(str)); t.font = F(size, wt); t.textColor = color || C.text; t.lineLimit = lines || 1; t.minimumScaleFactor = 0.6; return t; };
     const row = (st) => { const r = st.addStack(); r.layoutHorizontally(); return r; };
     const col = (st) => { const c = st.addStack(); c.layoutVertically(); return c; };
-    const lab = (st, a, b, color) => { const r = row(st); r.centerAlignContent(); tx(r, a.toUpperCase(), 10, "semi", color || C.dim); if (b) { r.addSpacer(); tx(r, b, 10, "regular", C.dim); } return r; };
+    const lab = (st, a, b, color, sym) => { const r = row(st); r.centerAlignContent();
+      if (sym) { try { const sf = SFSymbol.named(sym); sf.applyFont(Font.semiboldSystemFont(12)); const im = r.addImage(sf.image); im.imageSize = new Size(13, 13); im.tintColor = color || C.dim; r.addSpacer(5); } catch (e) {} }
+      tx(r, a.toUpperCase(), 10.5, "semi", color || C.dim); if (b) { r.addSpacer(); tx(r, b, 10.5, "medium", C.dim); } return r; };
     const canvas = (w0, h0) => { const c = new DrawContext(); c.size = new Size(w0, h0); c.opaque = false; c.respectScreenScale = true; return c; };
     const pill = (c, x, y, w0, h0, color) => { const p = new Path(); p.addRoundedRect(new Rect(x, y, Math.max(h0, w0), h0), h0 / 2, h0 / 2); c.addPath(p); c.setFillColor(color); c.fillPath(); };
     const barImg = (w0, frac, color) => { const c = canvas(w0, 5); pill(c, 0, 0, w0, 5, C.faint); if (frac > 0) pill(c, 0, 0, Math.max(5, w0 * Math.min(1, frac)), 5, color); return c.getImage(); };
     const hline = (st) => { const l = st.addStack(); l.size = new Size(0, 1); l.backgroundColor = C.line; l.addSpacer(); };
     const good = (r) => r >= 0.95 ? C.green : r >= 0.8 ? C.amber : C.red;
     const num = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-    const kind = fam === "small" ? (pk0.slice(5) || "weather") : fam === "large" ? "main" : "top";
+    const kind = fam === "small" ? (pk0.slice(5) || "weather") : fam === "large" ? "main" : pk0.slice(5) === "calls" ? "calls" : "top";
     const STAT = ["recovery", "sleep", "gym", "food"];
     const dataKey = fam === "small" && !STAT.includes(kind) ? kind : "main", ck = "moos_native_" + dataKey;
     let D = null;
@@ -274,9 +276,19 @@ module.exports = async function (KEY) {
       w.addSpacer(-14);
       const qt = w.addText(q); qt.font = new Font("Georgia", q.length > 120 ? 15 : q.length > 70 ? 17.5 : 21); qt.textColor = new Color("#f7f3ff"); qt.lineLimit = 4; qt.minimumScaleFactor = 0.7;
       w.addSpacer();
+    } else if (kind === "calls") {
+      // next calls, as a clean list
+      w.setPadding(16, 18, 16, 18);
+      const evs = (D.events || []).slice(0, 3);
+      lab(w, "Next calls", D.calls_left + " left", C.violet, "phone.fill"); w.addSpacer(evs.length > 2 ? 8 : 12);
+      if (!evs.length) { w.addSpacer(); tx(w, "Nothing left today", 15, "medium", C.dim); w.addSpacer(); }
+      evs.forEach((e, i) => { if (i) w.addSpacer(evs.length > 2 ? 7 : 11); const r = row(w); r.centerAlignContent();
+        const b = r.addStack(); b.size = new Size(3, 30); b.backgroundColor = i ? new Color("#ffffff", 0.22) : C.violet; b.cornerRadius = 1.5; r.addSpacer(10);
+        const c = col(r); const tt = tx(c, e.title.length > 40 ? e.title.slice(0, 39).trim() + "…" : e.title, 13.5, "semi", i ? new Color("#ffffff", 0.88) : C.text); tt.minimumScaleFactor = 1; c.addSpacer(1); tx(c, e.time, 11, "regular", C.dim); r.addSpacer(); });
+      w.addSpacer();
     } else if (fam === "small" && kind === "recovery") {
       const IW = 150, sc = D.recovery ? D.recovery.score : null, rcol = sc == null ? C.dim : sc >= 67 ? C.green : sc >= 34 ? C.amber : C.red;
-      lab(w, "Recovery"); w.addSpacer(8);
+      lab(w, "Recovery", null, rcol, "heart.fill"); w.addSpacer(8);
       const RS = 86, rc = canvas(RS, RS); rc.drawImageInRect(ring((sc || 0) / 100, rcol, C.faint, RS, 8), new Rect(0, 0, RS, RS));
       rc.setFont(F(22, "bold")); rc.setTextColor(C.text); rc.setTextAlignedCenter(); rc.drawTextInRect(sc == null ? "–" : sc + "%", new Rect(0, RS / 2 - 14, RS, 30));
       const rr = row(w); rr.addSpacer(); const ri = rr.addImage(rc.getImage()); ri.imageSize = new Size(RS, RS); rr.addSpacer();
@@ -284,7 +296,7 @@ module.exports = async function (KEY) {
       const br = row(w); br.addSpacer(); tx(br, "HRV " + (D.recovery ? D.recovery.hrv : "–") + "  ·  RHR " + (D.recovery ? D.recovery.rhr : "–"), 10.5, "medium", C.dim); br.addSpacer();
     } else if (fam === "small" && kind === "sleep") {
       const IW = 150, S = D.sleep, col2 = S ? (S.asleep_h >= 7.5 ? C.green : S.asleep_h >= 6.5 ? C.amber : C.red) : C.dim;
-      lab(w, "Sleep", S && S.performance != null ? S.performance + "%" : null); w.addSpacer(4);
+      lab(w, "Sleep", S && S.performance != null ? S.performance + "%" : null, new Color("#b9b4ff"), "moon.fill"); w.addSpacer(4);
       const sn = row(w); sn.bottomAlignContent(); tx(sn, S ? S.asleep_h : "–", 42, "light", col2); sn.addSpacer(3); tx(sn, "h", 17, "regular", C.dim);
       const t12 = (hm) => { if (!hm) return ""; let [h0, m0] = hm.split(":").map(Number); const ap = h0 < 12 ? "am" : "pm"; h0 = h0 % 12 || 12; return h0 + ":" + String(m0).padStart(2, "0") + ap; };
       tx(w, S ? t12(S.bed.time) + " – " + t12(S.woke.time) : "", 10.5, "regular", C.dim);
@@ -294,7 +306,7 @@ module.exports = async function (KEY) {
       const bi = w.addImage(bc.getImage()); bi.imageSize = new Size(IW, BH);
     } else if (fam === "small" && kind === "gym") {
       const IW = 150, n = D.gym.filter((x) => x.done).length, exp = D.gym_goal * (D.dow + 1) / 7, Bk = D.bulk;
-      lab(w, "Gym", Bk ? Bk.lb + " lb" : null); w.addSpacer(4);
+      lab(w, "Gym", Bk ? Bk.lb + " lb" : null, new Color("#9fd0ff"), "dumbbell.fill"); w.addSpacer(4);
       const gn = row(w); gn.bottomAlignContent(); tx(gn, n, 42, "light", n >= exp - 0.5 ? C.green : n >= exp - 1.5 ? C.amber : C.red); gn.addSpacer(5); tx(gn, "/ " + D.gym_goal, 17, "regular", C.dim);
       tx(w, Bk && Bk.wk != null ? (Bk.wk >= 0 ? "+" : "") + Bk.wk + " lb this week" : "this week", 10.5, "regular", C.dim);
       w.addSpacer();
@@ -306,7 +318,7 @@ module.exports = async function (KEY) {
     } else if (fam === "small" && kind === "food") {
       const IW = 150, f = D.food, pace = Math.max(0.05, Math.min(1, (D.hour - 9) / 14)), st = (v, t) => { const r = t ? v / t : 0; return r >= pace - 0.08 ? C.green : r >= pace - 0.25 ? C.amber : C.red; };
       const done = f.week.filter((x, i) => i < D.dow && x.cal > 0), avg = (k) => Math.round(done.reduce((a, x) => a + x[k], 0) / done.length);
-      lab(w, "Food", null, C.orange); w.addSpacer(4);
+      lab(w, "Food", null, C.orange, "fork.knife"); w.addSpacer(4);
       const cn = row(w); cn.bottomAlignContent(); tx(cn, num(f.cal), 34, "light", st(f.cal, f.cal_t)); cn.addSpacer(4); tx(cn, "/ " + num(f.cal_t), 12, "regular", C.dim);
       w.addSpacer(5); const c1 = w.addImage(barImg(IW, f.cal / f.cal_t, st(f.cal, f.cal_t))); c1.imageSize = new Size(IW, 5);
       w.addSpacer();
