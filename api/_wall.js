@@ -216,7 +216,7 @@ const getJson = async (u) => { const r = await fetch(u, { headers: { 'User-Agent
 export const isSmallWidget = (k) => k === 'weather' || k === 'coin' || !!COINS[k];
 
 export async function renderSmall(kind) {
-  if (kind === 'coin') kind = Math.floor(Date.now() / 900000) % 2 ? 'btc' : 'sol'; // 'coin' takes turns: Solana, then Bitcoin, swapping every 15 minutes
+  if (kind === 'coin') kind = 'sol'; // Bitcoin has its own widget in the same stack now
   const W = 552, H = 552, s = W / 184, px = (n) => Math.round(n * s), P = px(15), B = Math.max(1, px(0.5));
   let kids;
   if (kind === 'weather') {
@@ -253,7 +253,7 @@ export async function renderSmall(kind) {
 
 // ---- the same numbers as plain data, for widgets the phone draws itself ----
 export async function smallData(kind) {
-  if (kind === 'coin') kind = Math.floor(Date.now() / 900000) % 2 ? 'btc' : 'sol';
+  if (kind === 'coin') kind = 'sol';
   if (kind === 'weather') {
     const j = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${PLACE.lat}&longitude=${PLACE.lon}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
     const c = j.current, clear = c.weather_code <= 1, day = !!c.is_day;
