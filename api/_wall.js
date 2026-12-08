@@ -47,7 +47,7 @@ export async function wallData() {
     bulk: bulk ? { lb: bulk.latest_weight_lb, start: bulk.start_weight_lb, goal: bulk.goal_weight_lb, wk: food.weekly_change_lb } : null,
     food: { cal: (fdays[today] || {}).calories || 0, pro: (fdays[today] || {}).protein || 0, cal_t: T.calories || 3000, pro_t: T.protein || 150,
       week: week.map((k) => ({ cal: (fdays[k] || {}).calories || 0, pro: (fdays[k] || {}).protein || 0 })) },
-    quote: QUOTES.length ? QUOTES[Math.floor(Date.now() / 3600000) % QUOTES.length] : null, // same pick as the desktop, changes hourly
+    quote: QUOTES.length ? QUOTES[(Math.floor(Date.now() / 900000) * 37) % QUOTES.length] : null, // a new one every 15 minutes
     hour: now.getUTCHours() + now.getUTCMinutes() / 60
   };
 }
