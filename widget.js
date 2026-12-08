@@ -274,7 +274,7 @@ module.exports = async function (KEY) {
       const ev = col(cr), evs = (D.events || []).slice(0, 2);
       if (!evs.length) tx(ev, "Nothing left today", 13, "regular", C.dim);
       evs.forEach((e, i) => { if (i) ev.addSpacer(6); const r = row(ev); r.centerAlignContent(); const b = r.addStack(); b.size = new Size(2.5, 28); b.backgroundColor = i ? new Color("#ffffff", 0.25) : C.violet; b.cornerRadius = 1.25; r.addSpacer(8);
-        const c = col(r); tx(c, e.title, 12.5, "semi"); tx(c, e.time, 10, "regular", C.dim); r.addSpacer(); });
+        const c = col(r); const tt = tx(c, e.title.length > 38 ? e.title.slice(0, 37).trim() + "…" : e.title, 12.5, "semi"); tt.minimumScaleFactor = 1; tx(c, e.time, 10, "regular", C.dim); r.addSpacer(); });
     } else if (D.kind === "weather") {
       w.setPadding(15, 15, 15, 15);
       const r = row(w); r.centerAlignContent(); tx(r, D.place.toUpperCase(), 10, "semi", C.dim); r.addSpacer();
