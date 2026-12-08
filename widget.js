@@ -288,7 +288,12 @@ module.exports = async function (KEY) {
     } else {
       w.setPadding(15, 15, 15, 15);
       const up = D.change >= 0, cc = up ? C.green : C.red;
-      const r = row(w); r.centerAlignContent(); tx(r, D.name.toUpperCase(), 10, "semi", C.dim); r.addSpacer(); tx(r, "24h", 10, "regular", C.dim);
+      // coin logo, kept on the phone after the first download
+      let logo = null; const lfm = FileManager.local(), lp = lfm.joinPath(lfm.cacheDirectory(), "moos-coin-" + D.kind + ".png");
+      try { if (lfm.fileExists(lp)) logo = lfm.readImage(lp); else { const lr = new Request("https://assets.coincap.io/assets/icons/" + D.kind + "@2x.png"); lr.timeoutInterval = 10; logo = await lr.loadImage(); lfm.writeImage(lp, logo); } } catch (e) {}
+      const r = row(w); r.centerAlignContent();
+      if (logo) { const li = r.addImage(logo); li.imageSize = new Size(20, 20); li.cornerRadius = 10; r.addSpacer(6); }
+      tx(r, D.name.toUpperCase(), 10, "semi", C.dim); r.addSpacer(); tx(r, "24h", 10, "regular", C.dim);
       w.addSpacer(4); tx(w, "$" + (D.price >= 1000 ? num(D.price) : D.price.toFixed(2)), 31, "light"); w.addSpacer(2); tx(w, (up ? "+" : "") + D.change.toFixed(2) + "%", 13, "bold", cc); w.addSpacer();
       const SW = 150, SH = 42, sc2 = canvas(SW, SH), pts = D.pts || [], lo = Math.min(...pts), hi = Math.max(...pts), pth = new Path();
       pts.forEach((v, i) => { const pt = new Point(i / (pts.length - 1) * SW, SH - 3 - (hi === lo ? 0.5 : (v - lo) / (hi - lo)) * (SH - 6)); i ? pth.addLine(pt) : pth.move(pt); });
