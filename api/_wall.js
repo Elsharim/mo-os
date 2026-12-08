@@ -133,7 +133,7 @@ export async function renderWall(d, opts = {}) {
   const sleep = full && card(colW, rowH, label('Sleep', DIM, sl && sl.performance != null ? sl.performance + '%' : null),
     h('div', { flex: 1, justifyContent: 'space-between' },
       h('div', { flexDirection: 'column' }, big(sl ? sl.asleep_h : '–', sl ? (sl.asleep_h >= 7.5 ? GREEN : sl.asleep_h >= 6.5 ? AMBER : RED) : DIM, 'h'),
-        h('div', { fontSize: px(9.5), color: DIM, marginTop: px(2) }, sl ? t12(sl.bed.time).replace(/ (A|P)M/, (m) => m.trim().toLowerCase()) + ' – ' + t12(sl.woke.time).replace(/ (A|P)M/, (m) => m.trim().toLowerCase()) : '')),
+        h('div', { fontSize: px(8.5), color: DIM, marginTop: px(2), whiteSpace: 'nowrap' }, sl ? t12(sl.bed.time).replace(/ (A|P)M/, (m) => m.trim().toLowerCase()) + ' – ' + t12(sl.woke.time).replace(/ (A|P)M/, (m) => m.trim().toLowerCase()) : '')),
       h('div', { alignItems: 'flex-end', height: px(46), alignSelf: 'flex-end' }, d.nights.map((n) => h('div', { width: px(6), height: Math.max(px(3), Math.round(px(46) * n / maxN)), borderRadius: px(2), marginLeft: px(3), background: n >= 7.5 ? GREEN : n >= 6.5 ? AMBER : RED })))));
 
   // gym (the compact layout also carries the weight)
