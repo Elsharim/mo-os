@@ -1,12 +1,18 @@
 // GET /api/wall -> JPEG wallpaper of Mo's day for his phone lock screen. Read-only.
 // Auth: Bearer or ?key= with a read-only widget key. ?layout=compact fits under the tall clock; ?w= ?h= ?top= adjust the size.
 import { timingSafeEqual } from 'crypto';
-import { wallData, renderWall } from './_wall.js';
+import { wallData, renderWall, plainBg } from './_wall.js';
 
 export const config = { maxDuration: 30 };
 function eq(a, b) { const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || '')); return y.length > 0 && x.length === y.length && timingSafeEqual(x, y); }
 
 export default async function handler(req, res) {
+  // the bare background pictures carry no data, so they need no key
+  if (req.query.plain) {
+    try { res.setHeader('Content-Type', 'image/jpeg'); res.setHeader('Cache-Control', 'public, max-age=300'); res.status(200).send(await plainBg(String(req.query.plain))); }
+    catch (e) { res.status(500).json({ error: String((e && e.message) || e) }); }
+    return;
+  }
   const h = String(req.headers.authorization || '');
   const tok = h.startsWith('Bearer ') ? h.slice(7).trim() : String(req.query.key || '');
   if (!(eq(tok, process.env.WIDGET_TOKEN) || eq(tok, process.env.MOOS_WIDGET_TOKEN))) { res.status(401).json({ error: 'Unauthorized' }); return; }
