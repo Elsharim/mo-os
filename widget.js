@@ -197,12 +197,13 @@ module.exports = async function (KEY) {
     const good = (r) => r >= 0.95 ? C.green : r >= 0.8 ? C.amber : C.red;
     const num = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
     const kind = fam === "small" ? (pk0.slice(5) || "weather") : fam === "large" ? "main" : "top";
-    const dataKey = fam === "small" ? kind : "main", ck = "moos_native_" + dataKey;
+    const STAT = ["recovery", "sleep", "gym", "food"];
+    const dataKey = fam === "small" && !STAT.includes(kind) ? kind : "main", ck = "moos_native_" + dataKey;
     let D = null;
     try { const r = new Request(APP + "/api/wall?data=" + dataKey); r.headers = { Authorization: "Bearer " + KEY }; r.timeoutInterval = 20; D = await r.loadJSON(); if (D && !D.error) Keychain.set(ck, JSON.stringify(D)); else D = null; } catch (e) {}
     if (!D) { try { D = JSON.parse(Keychain.get(ck)); } catch (e) {} }
     const g = new LinearGradient(); g.colors = [new Color("#2a2634"), new Color("#15131b")]; g.locations = [0, 1]; g.startPoint = new Point(0, 0); g.endPoint = new Point(1, 1); w.backgroundGradient = g;
-    w.setPadding(15, 16, 15, 16);
+    w.setPadding(16, 16, 16, 16);
     if (!D) { tx(w, "MO OS", 14, "bold", C.orange); tx(w, "can't reach it right now", 12, "regular", C.dim); }
     else if (kind === "main") {
       const CW = 170, RH = 104;
@@ -266,20 +267,52 @@ module.exports = async function (KEY) {
         wc.setFont(F(8.5, today ? "bold" : "regular")); wc.setTextColor(today ? C.text : new Color("#ffffff", fut ? 0.3 : 0.56)); wc.setTextAlignedCenter(); wc.drawTextInRect("MTWTFSS"[i], new Rect(x0 - 4, WH + 3, WB + 8, 12)); });
       const wi = fr.addImage(wc.getImage()); wi.imageSize = new Size(7 * WB + 6 * WG, WH + 14);
     } else if (kind === "top") {
-      const q = D.quote && D.quote.t;
-      // the quote: a serif line with a soft violet quote mark, centred in its own space
-      const qs = row(w); qs.size = new Size(0, 66); qs.centerAlignContent();
-      const qm = qs.addText("\u201C"); qm.font = new Font("Georgia-Bold", 44); qm.textColor = new Color("#c9b8ff", 0.55);
-      qs.addSpacer(8);
-      const qt = qs.addText(q || ""); qt.font = new Font("Georgia", q && q.length > 110 ? 13.5 : q && q.length > 70 ? 15 : 17.5); qt.textColor = new Color("#f5f0ff"); qt.lineLimit = 3; qt.minimumScaleFactor = 0.7;
-      qs.addSpacer();
-      w.addSpacer(6); hline(w); w.addSpacer(9);
-      const cr = row(w); cr.centerAlignContent();
-      const cl = col(cr); cl.size = new Size(74, 64); cl.addSpacer(); tx(cl, D.calls_left, 32, "light"); tx(cl, D.calls_left === 1 ? "call left" : "calls left", 10.5, "regular", C.dim); cl.addSpacer();
-      const ev = col(cr), evs = (D.events || []).slice(0, 2);
-      if (!evs.length) tx(ev, "Nothing left today", 13, "regular", C.dim);
-      evs.forEach((e, i) => { if (i) ev.addSpacer(6); const r = row(ev); r.centerAlignContent(); const b = r.addStack(); b.size = new Size(2.5, 28); b.backgroundColor = i ? new Color("#ffffff", 0.25) : C.violet; b.cornerRadius = 1.25; r.addSpacer(8);
-        const c = col(r); const tt = tx(c, e.title.length > 38 ? e.title.slice(0, 37).trim() + "…" : e.title, 12.5, "semi"); tt.minimumScaleFactor = 1; tx(c, e.time, 10, "regular", C.dim); r.addSpacer(); });
+      // the reminder, on its own: a serif line with a soft quote mark
+      w.setPadding(18, 22, 18, 22);
+      const q = (D.quote && D.quote.t) || "";
+      const qm = w.addText("“"); qm.font = new Font("Georgia-Bold", 40); qm.textColor = new Color("#c9b8ff", 0.6); qm.lineLimit = 1;
+      w.addSpacer(-14);
+      const qt = w.addText(q); qt.font = new Font("Georgia", q.length > 120 ? 15 : q.length > 70 ? 17.5 : 21); qt.textColor = new Color("#f7f3ff"); qt.lineLimit = 4; qt.minimumScaleFactor = 0.7;
+      w.addSpacer();
+    } else if (fam === "small" && kind === "recovery") {
+      const IW = 150, sc = D.recovery ? D.recovery.score : null, rcol = sc == null ? C.dim : sc >= 67 ? C.green : sc >= 34 ? C.amber : C.red;
+      lab(w, "Recovery"); w.addSpacer(8);
+      const RS = 86, rc = canvas(RS, RS); rc.drawImageInRect(ring((sc || 0) / 100, rcol, C.faint, RS, 8), new Rect(0, 0, RS, RS));
+      rc.setFont(F(22, "bold")); rc.setTextColor(C.text); rc.setTextAlignedCenter(); rc.drawTextInRect(sc == null ? "–" : sc + "%", new Rect(0, RS / 2 - 14, RS, 30));
+      const rr = row(w); rr.addSpacer(); const ri = rr.addImage(rc.getImage()); ri.imageSize = new Size(RS, RS); rr.addSpacer();
+      w.addSpacer();
+      const br = row(w); br.addSpacer(); tx(br, "HRV " + (D.recovery ? D.recovery.hrv : "–") + "  ·  RHR " + (D.recovery ? D.recovery.rhr : "–"), 10.5, "medium", C.dim); br.addSpacer();
+    } else if (fam === "small" && kind === "sleep") {
+      const IW = 150, S = D.sleep, col2 = S ? (S.asleep_h >= 7.5 ? C.green : S.asleep_h >= 6.5 ? C.amber : C.red) : C.dim;
+      lab(w, "Sleep", S && S.performance != null ? S.performance + "%" : null); w.addSpacer(4);
+      const sn = row(w); sn.bottomAlignContent(); tx(sn, S ? S.asleep_h : "–", 42, "light", col2); sn.addSpacer(3); tx(sn, "h", 17, "regular", C.dim);
+      const t12 = (hm) => { if (!hm) return ""; let [h0, m0] = hm.split(":").map(Number); const ap = h0 < 12 ? "am" : "pm"; h0 = h0 % 12 || 12; return h0 + ":" + String(m0).padStart(2, "0") + ap; };
+      tx(w, S ? t12(S.bed.time) + " – " + t12(S.woke.time) : "", 10.5, "regular", C.dim);
+      w.addSpacer();
+      const nights = D.nights || [], mx = Math.max(9, ...nights), n7 = Math.max(1, nights.length), BG = 7, BW = (IW - BG * (n7 - 1)) / n7, BH = 40, bc = canvas(IW, BH);
+      nights.forEach((n, i) => { const hh = Math.max(5, BH * n / mx), p = new Path(); p.addRoundedRect(new Rect(i * (BW + BG), BH - hh, BW, hh), 3, 3); bc.addPath(p); bc.setFillColor(n >= 7.5 ? C.green : n >= 6.5 ? C.amber : C.red); bc.fillPath(); });
+      const bi = w.addImage(bc.getImage()); bi.imageSize = new Size(IW, BH);
+    } else if (fam === "small" && kind === "gym") {
+      const IW = 150, n = D.gym.filter((x) => x.done).length, exp = D.gym_goal * (D.dow + 1) / 7, Bk = D.bulk;
+      lab(w, "Gym", Bk ? Bk.lb + " lb" : null); w.addSpacer(4);
+      const gn = row(w); gn.bottomAlignContent(); tx(gn, n, 42, "light", n >= exp - 0.5 ? C.green : n >= exp - 1.5 ? C.amber : C.red); gn.addSpacer(5); tx(gn, "/ " + D.gym_goal, 17, "regular", C.dim);
+      tx(w, Bk && Bk.wk != null ? (Bk.wk >= 0 ? "+" : "") + Bk.wk + " lb this week" : "this week", 10.5, "regular", C.dim);
+      w.addSpacer();
+      const dd = 14, step = (IW - dd) / 6, dc = canvas(IW, 30);
+      D.gym.forEach((x, i) => { const missed = !x.done && !x.future && !x.today, cx = i * step; const p = new Path(); p.addEllipse(new Rect(cx + 0.75, 0.75, dd - 1.5, dd - 1.5)); dc.addPath(p);
+        if (x.done || missed) { dc.setFillColor(x.done ? C.green : new Color("#f0a4a4", 0.75)); dc.fillPath(); } else { dc.setStrokeColor(new Color("#ffffff", x.today ? 0.85 : 0.24)); dc.setLineWidth(1.5); dc.strokePath(); }
+        dc.setFont(F(8.5, x.today ? "bold" : "regular")); dc.setTextColor(x.today ? C.text : C.dim); dc.setTextAlignedCenter(); dc.drawTextInRect("MTWTFSS"[i], new Rect(cx - 5, 18, dd + 10, 12)); });
+      const di = w.addImage(dc.getImage()); di.imageSize = new Size(IW, 30);
+    } else if (fam === "small" && kind === "food") {
+      const IW = 150, f = D.food, pace = Math.max(0.05, Math.min(1, (D.hour - 9) / 14)), st = (v, t) => { const r = t ? v / t : 0; return r >= pace - 0.08 ? C.green : r >= pace - 0.25 ? C.amber : C.red; };
+      const done = f.week.filter((x, i) => i < D.dow && x.cal > 0), avg = (k) => Math.round(done.reduce((a, x) => a + x[k], 0) / done.length);
+      lab(w, "Food", null, C.orange); w.addSpacer(4);
+      const cn = row(w); cn.bottomAlignContent(); tx(cn, num(f.cal), 34, "light", st(f.cal, f.cal_t)); cn.addSpacer(4); tx(cn, "/ " + num(f.cal_t), 12, "regular", C.dim);
+      w.addSpacer(5); const c1 = w.addImage(barImg(IW, f.cal / f.cal_t, st(f.cal, f.cal_t))); c1.imageSize = new Size(IW, 5);
+      w.addSpacer();
+      const pr = row(w); pr.bottomAlignContent(); tx(pr, "Protein", 11.5, "semi"); pr.addSpacer(); tx(pr, f.pro, 11.5, "bold", st(f.pro, f.pro_t)); pr.addSpacer(3); tx(pr, "/ " + f.pro_t + "g", 11.5, "regular", C.dim);
+      w.addSpacer(5); const p1 = w.addImage(barImg(IW, f.pro / f.pro_t, st(f.pro, f.pro_t))); p1.imageSize = new Size(IW, 5);
+      w.addSpacer(8); tx(w, done.length ? "week avg " + num(avg("cal")) + " · " + avg("pro") + "g" : "no full days yet", 9.5, "regular", C.dim);
     } else if (D.kind === "weather") {
       w.setPadding(15, 15, 15, 15);
       const r = row(w); r.centerAlignContent(); tx(r, D.place.toUpperCase(), 10, "semi", C.dim); r.addSpacer();
