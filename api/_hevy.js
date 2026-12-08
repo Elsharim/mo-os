@@ -38,12 +38,21 @@ function nextTarget(title, sets) {
 
 const fmtSets = (sets) => sets.filter((s) => s.type !== 'warmup').map((s) => (s.weight_kg ? `${lb(s.weight_kg)}x${s.reps}` : `${s.reps || s.duration_seconds + 's'}`)).join(', ');
 
+// Hevy stores times in UTC. A workout counts for the day it was on Mo's clock, not the UTC day
+// (an evening session in LA is already "tomorrow" in UTC). Set MOOS_TZ when he moves.
+const GYM_TZ = process.env.MOOS_TZ || 'America/Los_Angeles';
+function localDay(iso) {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return String(iso || '').slice(0, 10);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: GYM_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t));
+}
+
 export async function hevySummary(n = 10) {
   const ws = await recentWorkouts(Math.min(400, Math.max(1, n)));
   const history = {};
   for (const w of ws.slice().reverse()) {
     for (const e of w.exercises || []) {
-      (history[e.title] = history[e.title] || []).push({ date: w.start_time.slice(0, 10), workout: w.title, sets: e.sets });
+      (history[e.title] = history[e.title] || []).push({ date: localDay(w.start_time), workout: w.title, sets: e.sets });
     }
   }
   const exercises = Object.entries(history).map(([title, sess]) => {
@@ -63,7 +72,7 @@ export async function hevySummary(n = 10) {
   return {
     units: 'lb',
     workouts: ws.map((w) => ({
-      id: w.id, title: w.title, date: w.start_time.slice(0, 10), minutes: Math.round((Date.parse(w.end_time) - Date.parse(w.start_time)) / 6e4),
+      id: w.id, title: w.title, date: localDay(w.start_time), minutes: Math.round((Date.parse(w.end_time) - Date.parse(w.start_time)) / 6e4),
       exercises: (w.exercises || []).map((e) => `${e.title}: ${fmtSets(e.sets)}`)
     })),
     exercises
@@ -121,7 +130,7 @@ export async function hevyRoutines() {
       const done = new Set(((last && last.exercises) || []).map((e) => e.exercise_template_id || e.title));
       return {
         id: r.id, routine: r.title, folder: f ? f.title : null, folder_id: r.folder_id ?? null, _order: [f ? f.index : 999, r.index ?? 0],
-        last_done: last ? last.start_time.slice(0, 10) : null,
+        last_done: last ? localDay(last.start_time) : null,
         exercises: (r.exercises || []).map((e) => ({
           exercise: e.title, planned: fmtPlanned(e.sets), muscle: (tpl[e.exercise_template_id] || {}).primary || null,
           secondary: (tpl[e.exercise_template_id] || {}).secondary || [], notes: e.notes || undefined
@@ -134,7 +143,7 @@ export async function hevyRoutines() {
 
   const muscles = {};
   for (const w of ws.slice().reverse()) {
-    const date = w.start_time.slice(0, 10);
+    const date = localDay(w.start_time);
     for (const e of w.exercises || []) {
       const t = tpl[e.exercise_template_id];
       if (!t || !t.primary) continue;
