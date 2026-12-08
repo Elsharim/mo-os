@@ -8,7 +8,7 @@
   "cleanUrls": true,
   "functions": {
     "api/wall.js": {
-      "includeFiles": "api/_fonts/**"
+      "includeFiles": "api/{_fonts,_bg}/**"
     }
   }
 }

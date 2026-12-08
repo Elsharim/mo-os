@@ -3,6 +3,7 @@
 import { readFile } from 'fs/promises';
 import satori from 'satori';
 import { Resvg } from '@resvg/resvg-js';
+import sharp from 'sharp';
 import { whoopSummary } from './_whoop.js';
 import { healthSummary } from './_health.js';
 import { hevySummary } from './_hevy.js';
@@ -55,6 +56,14 @@ export async function wallData() {
 const h = (type, style, ...kids) => ({ type, props: { style: type === 'div' ? { display: 'flex', ...style } : style, children: kids.flat().filter((k) => k !== null && k !== undefined && k !== false) } });
 const el = (type, props) => ({ type, props });
 
+let bgCache;
+async function loadBg() {
+  if (!bgCache) {
+    const [full, blur] = await Promise.all([readFile(new URL('./_bg/bg.jpg', import.meta.url)), readFile(new URL('./_bg/bg-blur.jpg', import.meta.url))]);
+    bgCache = { full: 'data:image/jpeg;base64,' + full.toString('base64'), blur: 'data:image/jpeg;base64,' + blur.toString('base64') };
+  }
+  return bgCache;
+}
 let fonts;
 async function loadFonts() {
   if (!fonts) {
@@ -72,7 +81,8 @@ export async function renderWall(d, opts = {}) {
   const gap = px(10), side = px(16), colW = Math.floor((W - 2 * side - gap) / 2), fullW = W - 2 * side;
   const P = px(full ? 15 : 13), B = Math.max(1, px(0.5));
   // satori sizes are content-box, so take padding and border off the outer size
-  const card = (w, hgt, ...kids) => h('div', { width: w - 2 * P - 2 * B, height: hgt - 2 * P - 2 * B, flexDirection: 'column', padding: P, borderRadius: px(24), background: 'linear-gradient(160deg,#18181b,#0b0b0d)', border: B + 'px solid rgba(255,255,255,.10)' }, ...kids);
+  const glass = opts.bg !== 'black';
+  const card = (w, hgt, ...kids) => ({ w, hgt, inner: h('div', { width: w - 2 * P - 2 * B, height: hgt - 2 * P - 2 * B, flexDirection: 'column', padding: P, borderRadius: px(24), background: glass ? 'linear-gradient(160deg,rgba(46,36,84,.38),rgba(10,7,26,.56))' : 'linear-gradient(160deg,#18181b,#0b0b0d)', border: B + 'px solid rgba(255,255,255,' + (glass ? '.16' : '.10') + ')' }, ...kids) });
   const label = (t, color = DIM, right = null) => h('div', { justifyContent: 'space-between', fontSize: px(10.5), fontWeight: 600, letterSpacing: px(0.4), color }, h('div', {}, t.toUpperCase()), right ? h('div', { color: DIM, fontWeight: 400 }, right) : null);
   const big = (t, color, unit, size = 40) => h('div', { alignItems: 'baseline', fontSize: px(size), fontWeight: 300, letterSpacing: -px(1.2), lineHeight: 1.05, color, marginTop: px(2) }, h('div', {}, String(t)), unit ? h('div', { fontSize: px(size * 0.42), color: DIM, letterSpacing: 0, marginLeft: px(3) }, unit) : null);
   const rowH = px(full ? 106 : 98);
@@ -154,9 +164,16 @@ export async function renderWall(d, opts = {}) {
     h('div', { fontSize: px(9), fontWeight: 600, letterSpacing: px(0.4), color: QC[d.quote.c] || DIM }, String(d.quote.c || 'Reminder').toUpperCase()),
     h('div', { flex: 1, alignItems: 'center', fontSize: px(qt.length > 110 ? 11 : qt.length > 70 ? 12.5 : 14.5), fontWeight: 600, lineHeight: 1.25, color: '#f3ecff' }, qt)) : null;
 
-  const row = (...kids) => h('div', { justifyContent: 'space-between', marginTop: gap }, ...kids);
-  const tree = h('div', { width: W - 2 * side, height: H - top, background: '#000', color: '#fff', fontFamily: 'Inter', flexDirection: 'column', paddingLeft: side, paddingRight: side, paddingTop: top },
-    quote, quote ? h('div', { marginTop: gap }, calls) : calls, full ? row(recovery, sleep) : row(recovery, gym), full ? row(gym, bulk) : null, h('div', { marginTop: gap }, food));
+  // lay the cards out by hand so each one knows where it sits: the glass is the blurred picture lined up behind it
+  const bg = glass ? await loadBg() : null;
+  const placed = []; let y = top;
+  const put = (c, x) => placed.push(h('div', { position: 'absolute', left: x, top: y, width: c.w, height: c.hgt, borderRadius: px(24), overflow: 'hidden',
+    ...(bg ? { backgroundImage: `url(${bg.blur})`, backgroundSize: `${W}px ${H}px`, backgroundPosition: `-${x}px -${y}px`, backgroundRepeat: 'no-repeat' } : {}) }, c.inner));
+  const line = (a, b2) => { if (!a) return; put(a, side); if (b2) put(b2, side + colW + gap); y += a.hgt + gap; };
+  line(quote); line(calls); if (full) { line(recovery, sleep); line(gym, bulk); } else line(recovery, gym); line(food);
+  const tree = h('div', { position: 'relative', width: W, height: H, backgroundColor: '#000', color: '#fff', fontFamily: 'Inter',
+    ...(bg ? { backgroundImage: `url(${bg.full})`, backgroundSize: `${W}px ${H}px`, backgroundRepeat: 'no-repeat' } : {}) }, ...placed);
   const svg = await satori(tree, { width: W, height: H, fonts: await loadFonts() });
-  return Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng());
+  const png = new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng();
+  return sharp(png).jpeg({ quality: 90, chromaSubsampling: '4:4:4' }).toBuffer();
 }
