@@ -90,7 +90,7 @@ export async function renderWall(d, opts = {}) {
   // satori sizes are content-box, so take padding and border off the outer size
   const mono = !!(wd && opts.mono); // white on clear, for the iPhone's Clear icon style: the phone supplies the glass
   const glass = opts.bg !== 'black';
-  const tint = mono ? 'rgba(255,255,255,.07)' : !glass ? 'linear-gradient(160deg,#18181b,#0b0b0d)' : wd ? 'linear-gradient(165deg,rgba(255,255,255,.115),rgba(255,255,255,.045))' : 'linear-gradient(165deg,rgba(78,64,132,.30),rgba(8,6,22,.56))';
+  const tint = mono ? 'rgba(255,255,255,.07)' : !glass ? 'linear-gradient(160deg,#18181b,#0b0b0d)' : wd ? 'linear-gradient(165deg,rgba(255,255,255,.115),rgba(255,255,255,.045))' : 'linear-gradient(165deg,rgba(255,255,255,.09),rgba(0,0,0,.46))';
   const card = (w, hgt, ...kids) => ({ w, hgt, inner: h('div', { width: w - 2 * P - 2 * B, height: hgt - 2 * P - 2 * B, flexDirection: 'column', padding: P, borderRadius: px(24), background: tint, border: B + 'px solid rgba(255,255,255,' + (glass ? '.17' : '.10') + ')' }, ...kids) });
   const label = (t, color = DIM, right = null) => h('div', { justifyContent: 'space-between', fontSize: px(10.5), fontWeight: 600, letterSpacing: px(0.4), color }, h('div', {}, t.toUpperCase()), right ? h('div', { color: DIM, fontWeight: 400 }, right) : null);
   const big = (t, color, unit, size = 40) => h('div', { alignItems: 'baseline', fontSize: px(size), fontWeight: 300, letterSpacing: -px(1.2), lineHeight: 1.05, color, marginTop: px(2) }, h('div', {}, String(t)), unit ? h('div', { fontSize: px(size * 0.42), color: DIM, letterSpacing: 0, marginLeft: px(3) }, unit) : null);
