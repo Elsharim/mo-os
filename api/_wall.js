@@ -99,13 +99,14 @@ export async function renderWall(d, opts = {}) {
   const evs = d.events.slice(0, 2);
   const calls = card(fullW, wd ? px(82) : px(full ? 84 : 80),
     h('div', { flex: 1 },
-      h('div', { flexDirection: 'column', width: px(96), justifyContent: 'space-between' },
-        h('div', { alignItems: 'baseline' }, h('div', { fontSize: px(30), fontWeight: 300, lineHeight: 1, letterSpacing: -px(1) }, String(d.day)), h('div', { fontSize: px(11.5), color: DIM, marginLeft: px(5) }, d.month.slice(0, 3))),
-        h('div', { fontSize: px(12), fontWeight: 600 }, d.calls_left + (d.calls_left === 1 ? ' call left' : ' calls left'))),
+      // no date here: the phone already shows it above the clock
+      h('div', { flexDirection: 'column', width: px(84), justifyContent: 'center' },
+        h('div', { fontSize: px(34), fontWeight: 300, lineHeight: 1, letterSpacing: -px(1) }, String(d.calls_left)),
+        h('div', { fontSize: px(10.5), color: DIM, marginTop: px(4) }, d.calls_left === 1 ? 'call left' : 'calls left')),
       h('div', { flexDirection: 'column', flex: 1, justifyContent: 'center' },
         evs.length ? evs.map((e, i) => h('div', { marginTop: i ? px(5) : 0, alignItems: 'stretch' },
           h('div', { width: px(2.5), borderRadius: px(2), background: i === 0 ? '#c9b8ff' : 'rgba(255,255,255,.25)', marginRight: px(8) }),
-          h('div', { flexDirection: 'column', width: px(228) },
+          h('div', { flexDirection: 'column', width: px(240) },
             h('div', { fontSize: px(12), fontWeight: 600, lineHeight: 1.2 }, e.title.length > 34 ? e.title.slice(0, 33).trim() + '…' : e.title),
             h('div', { fontSize: px(10), color: DIM, lineHeight: 1.2 }, e.time))))
           : h('div', { fontSize: px(13), color: DIM }, 'Nothing left today'))));
@@ -119,10 +120,12 @@ export async function renderWall(d, opts = {}) {
       el('circle', { cx: box / 2, cy: box / 2, r: R, fill: 'none', stroke: rc, strokeWidth: SW, strokeLinecap: 'round', strokeDasharray: `${C * (score || 0) / 100} ${C}`, transform: `rotate(-90 ${box / 2} ${box / 2})` })] }),
     h('div', { fontSize: px(full ? 16 : 14), fontWeight: 700 }, score == null ? '–' : score + '%'));
   const stat = (k, v, u) => h('div', { flexDirection: 'column', marginBottom: px(4) }, h('div', { fontSize: px(8.5), color: DIM, letterSpacing: px(0.4) }, k), h('div', { alignItems: 'baseline', fontSize: px(14), fontWeight: 600 }, h('div', {}, v == null ? '–' : String(v)), u ? h('div', { fontSize: px(9), color: DIM, fontWeight: 400, marginLeft: px(2) }, u) : null));
+  // one line per number; sleep has its own card, so it is not repeated here
+  const srow = (k, v, u) => h('div', { justifyContent: 'space-between', alignItems: 'baseline', width: px(74), marginBottom: px(5) }, h('div', { fontSize: px(9), color: DIM, letterSpacing: px(0.4) }, k), h('div', { alignItems: 'baseline', fontSize: px(13.5), fontWeight: 600 }, h('div', {}, v == null ? '–' : String(v)), u ? h('div', { fontSize: px(8.5), color: DIM, fontWeight: 400, marginLeft: px(2) }, u) : null));
   const recovery = card(colW, rowH, label('Recovery'),
     h('div', { flex: 1, alignItems: 'center', justifyContent: 'space-between', marginTop: px(3) }, ring,
-      h('div', { flexDirection: 'column' }, stat('STRAIN', d.strain), stat('HRV', rec && rec.hrv, 'ms')),
-      h('div', { flexDirection: 'column' }, stat('RHR', rec && rec.rhr, 'bpm'), stat('SLEEP', d.sleep && d.sleep.asleep_h, 'h'))));
+      full ? h('div', { flexDirection: 'column', marginTop: px(5) }, srow('STRAIN', d.strain), srow('HRV', rec && rec.hrv, 'ms'), srow('RHR', rec && rec.rhr, 'bpm'))
+        : h('div', {}, h('div', { flexDirection: 'column', marginRight: px(8) }, stat('STRAIN', d.strain), stat('HRV', rec && rec.hrv, 'ms')), h('div', { flexDirection: 'column' }, stat('RHR', rec && rec.rhr, 'bpm'), stat('SLEEP', d.sleep && d.sleep.asleep_h, 'h')))));
 
   // sleep (full layout only)
   const sl = d.sleep, maxN = Math.max(9, ...d.nights);
