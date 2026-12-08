@@ -194,7 +194,7 @@ export async function renderWall(d, opts = {}) {
   else { if (!quoteText) line(quote); line(calls); if (full) { line(recovery, sleep); line(gym, bulk); } else line(recovery, gym); line(food); }
   const tree = h('div', { position: 'relative', width: W, height: H, ...(mono ? {} : { backgroundColor: '#000' }), color: '#fff', fontFamily: 'Inter',
     ...(bg ? { backgroundImage: `url(${wd ? bg.home : bg.full})`, backgroundSize: wd ? '1320px 2868px' : `${W}px ${H}px`, backgroundPosition: `-${wx}px -${wy}px`, backgroundRepeat: 'no-repeat' } : {}) },
-    wd && bg ? h('div', { position: 'absolute', left: 0, top: 0, width: W, height: H, backgroundColor: 'rgba(0,0,0,.2)' }) : null, ...placed);
+    wd && bg ? h('div', { position: 'absolute', left: 0, top: 0, width: W, height: H, backgroundColor: 'rgba(0,0,0,.12)' }) : null, ...placed);
   let svg = await satori(tree, { width: W, height: H, fonts: await loadFonts() });
   if (mono) {
     // every colour becomes white; only how solid it is carries meaning
