@@ -269,23 +269,37 @@ module.exports = async function (KEY) {
         wc.setFont(F(8.5, today ? "bold" : "regular")); wc.setTextColor(today ? C.text : new Color("#ffffff", fut ? 0.3 : 0.56)); wc.setTextAlignedCenter(); wc.drawTextInRect("MTWTFSS"[i], new Rect(x0 - 4, WH + 3, WB + 8, 12)); });
       const wi = fr.addImage(wc.getImage()); wi.imageSize = new Size(7 * WB + 6 * WG, WH + 14);
     } else if (kind === "top") {
-      // the reminder, on its own: a serif line with a soft quote mark
-      w.setPadding(18, 22, 18, 22);
-      const q = (D.quote && D.quote.t) || "";
-      const qm = w.addText("“"); qm.font = new Font("Georgia-Bold", 40); qm.textColor = new Color("#c9b8ff", 0.6); qm.lineLimit = 1;
-      w.addSpacer(-14);
-      const qt = w.addText(q); qt.font = new Font("Georgia", q.length > 120 ? 15 : q.length > 70 ? 17.5 : 21); qt.textColor = new Color("#f7f3ff"); qt.lineLimit = 4; qt.minimumScaleFactor = 0.7;
+      // the reminder: one serif line, centred, nothing else
+      w.setPadding(12, 24, 14, 24);
+      const q = (D.quote && D.quote.t) || "", L = q.length;
+      w.addSpacer();
+      const qr = row(w); qr.addSpacer(); const qm = qr.addText("“"); qm.font = new Font("Georgia-Bold", 34); qm.textColor = new Color("#c9b8ff", 0.75); qm.lineLimit = 1; qr.addSpacer();
+      w.addSpacer(-12);
+      const tr = row(w); tr.addSpacer(); const qt = tr.addText(q); qt.font = new Font("Georgia", L > 130 ? 15 : L > 90 ? 17 : L > 50 ? 20 : 23); qt.textColor = new Color("#f7f3ff"); qt.lineLimit = 4; qt.minimumScaleFactor = 0.7; qt.centerAlignText(); tr.addSpacer();
       w.addSpacer();
     } else if (kind === "calls") {
-      // next calls, as a clean list
-      w.setPadding(16, 18, 16, 18);
+      // next calls: one call gets the whole card, two or three become a list
+      w.setPadding(16, 20, 16, 20);
       const evs = (D.events || []).slice(0, 3);
-      lab(w, "Next calls", D.calls_left + " left", C.violet, "phone.fill"); w.addSpacer(evs.length > 2 ? 8 : 12);
-      if (!evs.length) { w.addSpacer(); tx(w, "Nothing left today", 15, "medium", C.dim); w.addSpacer(); }
-      evs.forEach((e, i) => { if (i) w.addSpacer(evs.length > 2 ? 7 : 11); const r = row(w); r.centerAlignContent();
-        const b = r.addStack(); b.size = new Size(3, 30); b.backgroundColor = i ? new Color("#ffffff", 0.22) : C.violet; b.cornerRadius = 1.5; r.addSpacer(10);
-        const c = col(r); const tt = tx(c, e.title.length > 40 ? e.title.slice(0, 39).trim() + "…" : e.title, 13.5, "semi", i ? new Color("#ffffff", 0.88) : C.text); tt.minimumScaleFactor = 1; c.addSpacer(1); tx(c, e.time, 11, "regular", C.dim); r.addSpacer(); });
-      w.addSpacer();
+      const startOf = (e) => { const m = /(\d+):(\d+)\s*(AM|PM)/i.exec(e.time || ""); if (!m) return null; const dt = new Date(); let h0 = Number(m[1]) % 12; if (/pm/i.test(m[3])) h0 += 12; dt.setHours(h0, Number(m[2]), 0, 0); return dt; };
+      const until = (st, e, size) => { const dt = startOf(e); if (!dt) return; if (dt.getTime() <= Date.now()) { tx(st, "now", size, "semi", C.green); return; } tx(st, "in ", size, "medium", C.violet); const rd = st.addDate(dt); rd.applyRelativeStyle(); rd.font = F(size, "semi"); rd.textColor = C.violet; rd.lineLimit = 1; };
+      const cut = (t, n) => t.length > n ? t.slice(0, n - 1).trim() + "…" : t;
+      lab(w, "Next calls", evs.length ? D.calls_left + " left today" : null, C.violet, "phone.fill");
+      if (!evs.length) {
+        w.addSpacer(); const r = row(w); r.addSpacer(); tx(r, "All clear", 22, "semi"); r.addSpacer();
+        w.addSpacer(3); const r2 = row(w); r2.addSpacer(); tx(r2, "no more calls today", 12.5, "regular", C.dim); r2.addSpacer(); w.addSpacer();
+      } else if (evs.length === 1) {
+        const e = evs[0]; w.addSpacer();
+        const tt = tx(w, cut(e.title, 56), 21, "semi", C.text, 2); tt.minimumScaleFactor = 0.85;
+        w.addSpacer(5); tx(w, e.time, 13.5, "regular", C.dim);
+        w.addSpacer();
+        const br = row(w); br.centerAlignContent(); const dot = br.addStack(); dot.size = new Size(7, 7); dot.cornerRadius = 3.5; dot.backgroundColor = C.violet; br.addSpacer(7); until(br, e, 13); br.addSpacer();
+      } else {
+        evs.forEach((e, i) => { w.addSpacer(); const r = row(w); r.centerAlignContent();
+          const b = r.addStack(); b.size = new Size(3, evs.length > 2 ? 28 : 34); b.backgroundColor = i ? new Color("#ffffff", 0.2) : C.violet; b.cornerRadius = 1.5; r.addSpacer(11);
+          const c = col(r); const tt = tx(c, cut(e.title, i ? 40 : 30), evs.length > 2 ? 13.5 : 15, "semi", i ? new Color("#ffffff", 0.86) : C.text); tt.minimumScaleFactor = 1; c.addSpacer(1); tx(c, e.time, evs.length > 2 ? 10.5 : 11.5, "regular", C.dim);
+          r.addSpacer(); if (!i) until(r, e, 11.5); });
+      }
     } else if (fam === "small" && kind === "recovery") {
       const IW = 150, sc = D.recovery ? D.recovery.score : null, rcol = sc == null ? C.dim : sc >= 67 ? C.green : sc >= 34 ? C.amber : C.red;
       lab(w, "Recovery", null, rcol, "heart.fill"); w.addSpacer(8);
@@ -305,26 +319,34 @@ module.exports = async function (KEY) {
       nights.forEach((n, i) => { const hh = Math.max(5, BH * n / mx), p = new Path(); p.addRoundedRect(new Rect(i * (BW + BG), BH - hh, BW, hh), 3, 3); bc.addPath(p); bc.setFillColor(n >= 7.5 ? C.green : n >= 6.5 ? C.amber : C.red); bc.fillPath(); });
       const bi = w.addImage(bc.getImage()); bi.imageSize = new Size(IW, BH);
     } else if (fam === "small" && kind === "gym") {
-      const IW = 150, n = D.gym.filter((x) => x.done).length, exp = D.gym_goal * (D.dow + 1) / 7, Bk = D.bulk;
-      lab(w, "Gym", Bk ? Bk.lb + " lb" : null, new Color("#9fd0ff"), "dumbbell.fill"); w.addSpacer(4);
-      const gn = row(w); gn.bottomAlignContent(); tx(gn, n, 42, "light", n >= exp - 0.5 ? C.green : n >= exp - 1.5 ? C.amber : C.red); gn.addSpacer(5); tx(gn, "/ " + D.gym_goal, 17, "regular", C.dim);
-      tx(w, Bk && Bk.wk != null ? (Bk.wk >= 0 ? "+" : "") + Bk.wk + " lb this week" : "this week", 10.5, "regular", C.dim);
+      const IW = 150, n = D.gym.filter((x) => x.done).length, goal = D.gym_goal || 5, exp = goal * (D.dow + 1) / 7, Bk = D.bulk, gc = n >= exp - 0.5 ? C.green : n >= exp - 1.5 ? C.amber : C.red;
+      lab(w, "Gym", Bk ? Bk.lb + " lb" : null, new Color("#9fd0ff"), "dumbbell.fill");
       w.addSpacer();
-      const dd = 14, step = (IW - dd) / 6, dc = canvas(IW, 30);
+      const gn = row(w); gn.centerAlignContent(); tx(gn, n, 46, "light", gc); gn.addSpacer(9);
+      const gl = col(gn); tx(gl, "of " + goal, 15, "semi"); gl.addSpacer(1); tx(gl, "this week", 10.5, "regular", C.dim); gn.addSpacer();
+      w.addSpacer(6);
+      // one segment per session in the goal
+      const SG = 4, SW0 = (IW - SG * (goal - 1)) / goal, sc0 = canvas(IW, 5);
+      for (let i = 0; i < goal; i++) { const p = new Path(); p.addRoundedRect(new Rect(i * (SW0 + SG), 0, SW0, 5), 2.5, 2.5); sc0.addPath(p); sc0.setFillColor(i < n ? gc : C.faint); sc0.fillPath(); }
+      const s0 = w.addImage(sc0.getImage()); s0.imageSize = new Size(IW, 5);
+      w.addSpacer();
+      // the week, letter inside each day
+      const dd = 16, step = (IW - dd) / 6, dc = canvas(IW, dd);
       D.gym.forEach((x, i) => { const missed = !x.done && !x.future && !x.today, cx = i * step; const p = new Path(); p.addEllipse(new Rect(cx + 0.75, 0.75, dd - 1.5, dd - 1.5)); dc.addPath(p);
-        if (x.done || missed) { dc.setFillColor(x.done ? C.green : new Color("#f0a4a4", 0.75)); dc.fillPath(); } else { dc.setStrokeColor(new Color("#ffffff", x.today ? 0.85 : 0.24)); dc.setLineWidth(1.5); dc.strokePath(); }
-        dc.setFont(F(8.5, x.today ? "bold" : "regular")); dc.setTextColor(x.today ? C.text : C.dim); dc.setTextAlignedCenter(); dc.drawTextInRect("MTWTFSS"[i], new Rect(cx - 5, 18, dd + 10, 12)); });
-      const di = w.addImage(dc.getImage()); di.imageSize = new Size(IW, 30);
+        if (x.done) { dc.setFillColor(C.green); dc.fillPath(); } else if (missed) { dc.setFillColor(new Color("#ffffff", 0.08)); dc.fillPath(); } else { dc.setStrokeColor(new Color("#ffffff", x.today ? 0.9 : 0.2)); dc.setLineWidth(1.5); dc.strokePath(); }
+        dc.setFont(F(8.5, x.done || x.today ? "bold" : "medium")); dc.setTextColor(x.done ? new Color("#12241b") : x.today ? C.text : new Color("#ffffff", missed ? 0.35 : 0.5)); dc.setTextAlignedCenter(); dc.drawTextInRect("MTWTFSS"[i], new Rect(cx, (dd - 11) / 2, dd, 11)); });
+      const di = w.addImage(dc.getImage()); di.imageSize = new Size(IW, dd);
     } else if (fam === "small" && kind === "food") {
       const IW = 150, f = D.food, pace = Math.max(0.05, Math.min(1, (D.hour - 9) / 14)), st = (v, t) => { const r = t ? v / t : 0; return r >= pace - 0.08 ? C.green : r >= pace - 0.25 ? C.amber : C.red; };
-      const done = f.week.filter((x, i) => i < D.dow && x.cal > 0), avg = (k) => Math.round(done.reduce((a, x) => a + x[k], 0) / done.length);
-      lab(w, "Food", null, C.orange, "fork.knife"); w.addSpacer(4);
-      const cn = row(w); cn.bottomAlignContent(); tx(cn, num(f.cal), 34, "light", st(f.cal, f.cal_t)); cn.addSpacer(4); tx(cn, "/ " + num(f.cal_t), 12, "regular", C.dim);
-      w.addSpacer(5); const c1 = w.addImage(barImg(IW, f.cal / f.cal_t, st(f.cal, f.cal_t))); c1.imageSize = new Size(IW, 5);
+      const bar = (frac, color) => { const c = canvas(IW, 6); pill(c, 0, 0, IW, 6, C.faint); if (frac > 0) pill(c, 0, 0, Math.max(6, IW * Math.min(1, frac)), 6, color); const im = w.addImage(c.getImage()); im.imageSize = new Size(IW, 6); };
+      const left = Math.max(0, f.cal_t - f.cal);
+      lab(w, "Food", left ? num(left) + " to go" : "done", C.orange, "fork.knife");
       w.addSpacer();
-      const pr = row(w); pr.bottomAlignContent(); tx(pr, "Protein", 11.5, "semi"); pr.addSpacer(); tx(pr, f.pro, 11.5, "bold", st(f.pro, f.pro_t)); pr.addSpacer(3); tx(pr, "/ " + f.pro_t + "g", 11.5, "regular", C.dim);
-      w.addSpacer(5); const p1 = w.addImage(barImg(IW, f.pro / f.pro_t, st(f.pro, f.pro_t))); p1.imageSize = new Size(IW, 5);
-      w.addSpacer(8); tx(w, done.length ? "week avg " + num(avg("cal")) + " · " + avg("pro") + "g" : "no full days yet", 9.5, "regular", C.dim);
+      const cn = row(w); cn.bottomAlignContent(); tx(cn, num(f.cal), 34, "light"); cn.addSpacer(5); const cu = col(cn); tx(cu, "cal", 11, "medium", C.dim); cu.addSpacer(6); cn.addSpacer();
+      w.addSpacer(6); bar(f.cal / f.cal_t, st(f.cal, f.cal_t));
+      w.addSpacer();
+      const pr = row(w); pr.bottomAlignContent(); tx(pr, "Protein", 11.5, "medium", C.dim); pr.addSpacer(); tx(pr, f.pro, 12.5, "semi"); pr.addSpacer(3); tx(pr, "/ " + f.pro_t + "g", 11, "regular", C.dim);
+      w.addSpacer(6); bar(f.pro / f.pro_t, st(f.pro, f.pro_t));
     } else if (D.kind === "weather") {
       w.setPadding(15, 15, 15, 15);
       const r = row(w); r.centerAlignContent(); tx(r, D.place.toUpperCase(), 10, "semi", C.dim); r.addSpacer();
