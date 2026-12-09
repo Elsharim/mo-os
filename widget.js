@@ -270,12 +270,12 @@ module.exports = async function (KEY) {
       const wi = fr.addImage(wc.getImage()); wi.imageSize = new Size(7 * WB + 6 * WG, WH + 14);
     } else if (kind === "top") {
       // the reminder: one serif line, centred, nothing else
-      w.setPadding(12, 24, 14, 24);
+      w.setPadding(10, 18, 14, 18);
       const q = (D.quote && D.quote.t) || "", L = q.length;
       w.addSpacer();
-      const qr = row(w); qr.addSpacer(); const qm = qr.addText("“"); qm.font = new Font("Georgia-Bold", 34); qm.textColor = new Color("#c9b8ff", 0.75); qm.lineLimit = 1; qr.addSpacer();
-      w.addSpacer(-12);
-      const tr = row(w); tr.addSpacer(); const qt = tr.addText(q); qt.font = new Font("Georgia", L > 130 ? 15 : L > 90 ? 17 : L > 50 ? 20 : 23); qt.textColor = new Color("#f7f3ff"); qt.lineLimit = 4; qt.minimumScaleFactor = 0.7; qt.centerAlignText(); tr.addSpacer();
+      const qr = row(w); qr.addSpacer(); const qm = qr.addText("“"); qm.font = new Font("Georgia-Bold", 30); qm.textColor = new Color("#c9b8ff", 0.8); qm.lineLimit = 1; qr.addSpacer();
+      w.addSpacer(-13);
+      const tr = row(w); tr.addSpacer(); const qt = tr.addText(q); qt.font = new Font("Georgia", L > 150 ? 17 : L > 105 ? 20 : L > 60 ? 23 : 27); qt.textColor = new Color("#f7f3ff"); qt.lineLimit = 5; qt.minimumScaleFactor = 0.6; qt.centerAlignText(); tr.addSpacer();
       w.addSpacer();
     } else if (kind === "calls") {
       // next calls: one call gets the whole card, two or three become a list
