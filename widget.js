@@ -337,16 +337,19 @@ module.exports = async function (KEY) {
         dc.setFont(F(8.5, x.done || x.today ? "bold" : "medium")); dc.setTextColor(x.done ? new Color("#12241b") : x.today ? C.text : new Color("#ffffff", missed ? 0.35 : 0.5)); dc.setTextAlignedCenter(); dc.drawTextInRect("MTWTFSS"[i], new Rect(cx, (dd - 11) / 2, dd, 11)); });
       const di = w.addImage(dc.getImage()); di.imageSize = new Size(IW, dd);
     } else if (fam === "small" && kind === "food") {
-      const IW = 150, f = D.food, pace = Math.max(0.05, Math.min(1, (D.hour - 9) / 14)), st = (v, t) => { const r = t ? v / t : 0; return r >= pace - 0.08 ? C.green : r >= pace - 0.25 ? C.amber : C.red; };
-      const bar = (frac, color) => { const c = canvas(IW, 6); pill(c, 0, 0, IW, 6, C.faint); if (frac > 0) pill(c, 0, 0, Math.max(6, IW * Math.min(1, frac)), 6, color); const im = w.addImage(c.getImage()); im.imageSize = new Size(IW, 6); };
+      // two rings: calories and protein, number inside, target underneath
+      const f = D.food, pace = Math.max(0.05, Math.min(1, (D.hour - 9) / 14)), st = (v, t) => { const r = t ? v / t : 0; return r >= pace - 0.08 ? C.green : r >= pace - 0.25 ? C.amber : C.red; };
       const left = Math.max(0, f.cal_t - f.cal);
-      lab(w, "Food", left ? num(left) + " to go" : "done", C.orange, "fork.knife");
+      lab(w, "Food", left ? num(left) + " left" : "done", C.orange, "fork.knife");
       w.addSpacer();
-      const cn = row(w); cn.bottomAlignContent(); tx(cn, num(f.cal), 34, "light"); cn.addSpacer(5); const cu = col(cn); tx(cu, "cal", 11, "medium", C.dim); cu.addSpacer(6); cn.addSpacer();
-      w.addSpacer(6); bar(f.cal / f.cal_t, st(f.cal, f.cal_t));
-      w.addSpacer();
-      const pr = row(w); pr.bottomAlignContent(); tx(pr, "Protein", 11.5, "medium", C.dim); pr.addSpacer(); tx(pr, f.pro, 12.5, "semi"); pr.addSpacer(3); tx(pr, "/ " + f.pro_t + "g", 11, "regular", C.dim);
-      w.addSpacer(6); bar(f.pro / f.pro_t, st(f.pro, f.pro_t));
+      const RS = 66, rr = row(w); rr.topAlignContent();
+      const one = (val, v, t, cap) => { const c = col(rr); c.size = new Size(RS, RS + 18);
+        const rc = canvas(RS, RS); rc.drawImageInRect(ring(t ? v / t : 0, st(v, t), C.faint, RS, 6.5), new Rect(0, 0, RS, RS));
+        rc.setFont(F(val.length > 4 ? 15 : 17, "semi")); rc.setTextColor(C.text); rc.setTextAlignedCenter(); rc.drawTextInRect(val, new Rect(0, RS / 2 - 10.5, RS, 22));
+        const im = c.addImage(rc.getImage()); im.imageSize = new Size(RS, RS); c.addSpacer(5);
+        const cr = row(c); cr.addSpacer(); tx(cr, cap, 10, "medium", C.dim); cr.addSpacer(); };
+      one(num(f.cal), f.cal, f.cal_t, "of " + num(f.cal_t)); rr.addSpacer(); one(f.pro + "g", f.pro, f.pro_t, "of " + f.pro_t + "g");
+      w.addSpacer(2);
     } else if (D.kind === "weather") {
       w.setPadding(15, 15, 15, 15);
       const r = row(w); r.centerAlignContent(); tx(r, D.place.toUpperCase(), 10, "semi", C.dim); r.addSpacer();
