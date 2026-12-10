@@ -88,7 +88,7 @@ export async function renderWall(d, opts = {}) {
   const packed = !wd && full && !opts.top;
   const s = wd ? W / 364 : W / 402, px = (n) => Math.round(n * s);
   const top = wd ? 0 : px(Number(opts.top) || 0);
-  const gap = px(packed ? 12 : 10), side = wd ? 0 : px(16), colW = Math.floor((W - 2 * side - gap) / 2), fullW = W - 2 * side;
+  const gap = px(packed ? 10 : 10), side = wd ? 0 : px(16), colW = Math.floor((W - 2 * side - gap) / 2), fullW = W - 2 * side;
   const P = px(packed ? 16 : full ? 15 : 13), B = Math.max(1, px(0.5));
   // satori sizes are content-box, so take padding and border off the outer size
   const mono = !!(wd && opts.mono); // white on clear, for the iPhone's Clear icon style: the phone supplies the glass
@@ -166,7 +166,7 @@ export async function renderWall(d, opts = {}) {
     h('div', { justifyContent: 'space-between', fontSize: px(11.5) }, h('div', { fontWeight: 600 }, name), h('div', {}, h('div', { fontWeight: 700, color: st(v, g) }, Math.round(v).toLocaleString('en-US')), h('div', { color: DIM, marginLeft: px(3) }, '/ ' + g.toLocaleString('en-US') + unit))),
     h('div', { height: px(5), borderRadius: px(5), background: FAINT, marginTop: px(4) }, v > 0 ? h('div', { width: Math.max(px(5), Math.round(barW * Math.min(1, v / g))), height: px(5), borderRadius: px(5), background: st(v, g) }) : null));
   const done = f.week.filter((x, i) => i < d.dow && x.cal > 0), avg = (k) => Math.round(done.reduce((a, x) => a + x[k], 0) / done.length);
-  const food = card(fullW, wd ? px(103) : px(packed ? 86 : 96), label('Food today', '#ffb37a', done.length ? 'week avg ' + avg('cal').toLocaleString('en-US') + ' · ' + avg('pro') + 'g' : null),
+  const food = card(fullW, wd ? px(103) : px(packed ? 94 : 96), label('Food today', '#ffb37a', done.length ? 'week avg ' + avg('cal').toLocaleString('en-US') + ' · ' + avg('pro') + 'g' : null),
     h('div', { flex: 1, justifyContent: 'space-between', alignItems: 'flex-end' },
       h('div', { flexDirection: 'column' }, bar('Calories', f.cal, f.cal_t, '', 0), bar('Protein', f.pro, f.pro_t, 'g', px(7))),
       h('div', {}, f.week.map((x, i) => { const r = x.cal / f.cal_t, today = i === d.dow; return h('div', { flexDirection: 'column', alignItems: 'center', width: px(13), marginLeft: px(6), opacity: i > d.dow ? 0.45 : 1 },
@@ -185,7 +185,7 @@ export async function renderWall(d, opts = {}) {
   const vcell = (k, v, u, color = '#fff') => h('div', { flexDirection: 'column', alignItems: 'flex-start' },
     h('div', { fontSize: px(8.5), fontWeight: 600, color: DIM, letterSpacing: px(0.4) }, k),
     h('div', { alignItems: 'baseline', marginTop: px(2) }, h('div', { fontSize: px(18), fontWeight: 500, color }, v == null ? '–' : String(v)), u ? h('div', { fontSize: px(9), color: DIM, marginLeft: px(2) }, u) : null));
-  const vitals = packed && card(fullW, px(58),
+  const vitals = packed && card(fullW, px(54),
     h('div', { flex: 1, alignItems: 'center', justifyContent: 'space-between' },
       vcell('RECOVERY', score == null ? null : score + '%', null, rc), vcell('SLEEP', sl && sl.asleep_h, 'h' + (sl && sl.performance != null ? '  ' + sl.performance + '%' : ''), sleepCol),
       vcell('HRV', rec && rec.hrv, 'ms'), vcell('RHR', rec && rec.rhr, 'bpm'), vcell('STRAIN', d.strain)));
@@ -201,7 +201,7 @@ export async function renderWall(d, opts = {}) {
   const placed = [];
   // lock screen: the quote is plain text in the sky under the clock, the cards start below the peak
   const quoteText = !wd && full && qt;
-  let y = wd ? 0 : opts.top ? top : px(packed && quoteText ? 246 : quoteText ? 322 : full ? 234 : 462);
+  let y = wd ? 0 : opts.top ? top : px(packed && quoteText ? 242 : quoteText ? 322 : full ? 234 : 462);
   if (quoteText) placed.push(h('div', { position: 'absolute', left: px(34), top: px(205), width: W - 2 * px(34), justifyContent: 'center', textAlign: 'center', fontSize: px(qt.length > 110 ? 10.5 : qt.length > 70 ? 11.5 : 13), fontWeight: 600, lineHeight: 1.3, color: 'rgba(255,255,255,.9)', textShadow: `0 ${px(1)}px ${px(6)}px rgba(0,0,0,.55)` }, qt));
   // home screen widgets sit on the blurred home picture, cut from roughly where the widget lives on the page (pt on a 440 wide screen)
   const SLOT = { main: [24, 96], top: [24, 512] }; // measured on Mo's phone: large on top, medium under it
@@ -209,7 +209,7 @@ export async function renderWall(d, opts = {}) {
   const put = (c, x) => placed.push(h('div', { position: 'absolute', left: x, top: y, width: c.w, height: c.hgt, borderRadius: px(24), overflow: 'hidden', ...(mono ? {} : { boxShadow: `0 ${px(8)}px ${px(22)}px rgba(0,0,0,.30)` }),
     ...(bg && !wd ? { backgroundImage: `url(${bg.blur})`, backgroundSize: `${W}px ${H}px`, backgroundPosition: `-${x}px -${y}px`, backgroundRepeat: 'no-repeat' } : {}) }, c.inner));
   const line = (a, b2) => { if (!a) return; put(a, side); if (b2) put(b2, side + colW + gap); y += a.hgt + gap; };
-  if (packed) { if (!quoteText) line(quote); line(calls); line(gym, bulk); line(foodP); line(vitals); }
+  if (packed) { if (!quoteText) line(quote); line(calls); line(gym, bulk); line(food); line(vitals); }
   if (wd === 'top') { line(quote); line(calls); }
   else if (wd === 'main') { line(recovery, sleep); line(gym, bulk); line(food); }
   else if (!packed) { if (!quoteText) line(quote); line(calls); if (full) { line(recovery, sleep); line(gym, bulk); } else line(recovery, gym); line(food); }
