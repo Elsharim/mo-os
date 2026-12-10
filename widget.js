@@ -248,7 +248,7 @@ module.exports = async function (KEY) {
         dc.setFont(F(8.5, x.today ? "bold" : "regular")); dc.setTextColor(x.today ? C.text : C.dim); dc.setTextAlignedCenter(); dc.drawTextInRect("MTWTFSS"[i], new Rect(cx - 4, 18, dd + 8, 12)); });
       const di = gy.addImage(dc.getImage()); di.imageSize = new Size(CW, 30);
       vgap(r2);
-      const bu = cell(r2), Bk = D.bulk; lab(bu, "Bulk"); bu.addSpacer(2);
+      const bu = cell(r2), Bk = D.bulk; lab(bu, "Weight"); bu.addSpacer(2);
       const bn = row(bu); bn.bottomAlignContent(); tx(bn, Bk ? Bk.lb : "–", 34, "light"); bn.addSpacer(3); tx(bn, "lb", 15, "regular", C.dim);
       bu.addSpacer();
       const bp = Bk ? Math.max(0, Math.min(1, (Bk.lb - Bk.start) / (Bk.goal - Bk.start))) : 0; const pi = bu.addImage(barImg(CW, Math.max(0.03, bp), C.green)); pi.imageSize = new Size(CW, 5);
