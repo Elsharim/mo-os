@@ -84,10 +84,12 @@ export async function renderWall(d, opts = {}) {
   const H = wd ? (wd === 'top' ? 549 : 1173) : // measured on Mo's phone: the large widget is square, 392pt at 3x
     Math.min(4000, Math.max(1200, Number(opts.h) || 2868));
   const full = opts.layout !== 'compact'; // full = every card, for a small lock screen clock. compact fits under the tall clock.
+  // packed = the lock screen: every card ends above the line where the music player and notifications start (about 597 of 874)
+  const packed = !wd && full && !opts.top;
   const s = wd ? W / 364 : W / 402, px = (n) => Math.round(n * s);
   const top = wd ? 0 : px(Number(opts.top) || 0);
-  const gap = px(10), side = wd ? 0 : px(16), colW = Math.floor((W - 2 * side - gap) / 2), fullW = W - 2 * side;
-  const P = px(full ? 15 : 13), B = Math.max(1, px(0.5));
+  const gap = px(packed ? 8 : 10), side = wd ? 0 : px(16), colW = Math.floor((W - 2 * side - gap) / 2), fullW = W - 2 * side;
+  const P = px(packed ? 12 : full ? 15 : 13), B = Math.max(1, px(0.5));
   // satori sizes are content-box, so take padding and border off the outer size
   const mono = !!(wd && opts.mono); // white on clear, for the iPhone's Clear icon style: the phone supplies the glass
   const glass = opts.bg !== 'black';
@@ -95,11 +97,11 @@ export async function renderWall(d, opts = {}) {
   const card = (w, hgt, ...kids) => ({ w, hgt, inner: h('div', { width: w - 2 * P - 2 * B, height: hgt - 2 * P - 2 * B, flexDirection: 'column', padding: P, borderRadius: px(24), background: tint, border: B + 'px solid rgba(255,255,255,' + (glass ? '.17' : '.10') + ')' }, ...kids) });
   const label = (t, color = DIM, right = null) => h('div', { justifyContent: 'space-between', fontSize: px(10.5), fontWeight: 600, letterSpacing: px(0.4), color }, h('div', {}, t.toUpperCase()), right ? h('div', { color: DIM, fontWeight: 400 }, right) : null);
   const big = (t, color, unit, size = 40) => h('div', { alignItems: 'baseline', fontSize: px(size), fontWeight: 300, letterSpacing: -px(1.2), lineHeight: 1.05, color, marginTop: px(2) }, h('div', {}, String(t)), unit ? h('div', { fontSize: px(size * 0.42), color: DIM, letterSpacing: 0, marginLeft: px(3) }, unit) : null);
-  const rowH = wd ? px(120) : px(full ? 106 : 98);
+  const rowH = wd ? px(120) : px(packed ? 92 : full ? 106 : 98);
 
   // calls
   const evs = d.events.slice(0, 2);
-  const calls = card(fullW, wd ? px(82) : px(full ? 84 : 80),
+  const calls = card(fullW, wd ? px(82) : px(packed ? 74 : full ? 84 : 80),
     h('div', { flex: 1 },
       // no date here: the phone already shows it above the clock
       h('div', { flexDirection: 'column', width: px(84), justifyContent: 'center' },
@@ -140,7 +142,7 @@ export async function renderWall(d, opts = {}) {
   // gym (the compact layout also carries the weight)
   const n = d.gym.filter((x) => x.done).length, exp = d.gym_goal * (d.dow + 1) / 7, b = d.bulk;
   const gym = card(colW, rowH, label('Gym this week', DIM, !full && b ? b.lb + ' lb' : null),
-    big(n, n >= exp - 0.5 ? GREEN : n >= exp - 1.5 ? AMBER : RED, '/ ' + d.gym_goal, full ? 40 : 30),
+    big(n, n >= exp - 0.5 ? GREEN : n >= exp - 1.5 ? AMBER : RED, '/ ' + d.gym_goal, packed ? 32 : full ? 40 : 30),
     h('div', { marginTop: 'auto', justifyContent: 'space-between' }, d.gym.map((x, i) => {
       const missed = !x.done && !x.future && !x.today, bw = x.done || missed ? 0 : px(1.5), D = px(14);
       return h('div', { flexDirection: 'column', alignItems: 'center' },
@@ -151,7 +153,7 @@ export async function renderWall(d, opts = {}) {
   // bulk (full layout only)
   const bp = b ? Math.max(0, Math.min(1, (b.lb - b.start) / (b.goal - b.start))) : 0;
   const bulk = full && card(colW, rowH, label('Bulk'),
-    big(b ? b.lb : '–', '#fff', 'lb'),
+    big(b ? b.lb : '–', '#fff', 'lb', packed ? 32 : 40),
     h('div', { flexDirection: 'column', marginTop: 'auto' },
       h('div', { height: px(6), borderRadius: px(6), background: FAINT }, h('div', { width: Math.max(px(6), Math.round((colW - 2 * P) * bp)), height: px(6), borderRadius: px(6), background: GREEN })),
       h('div', { justifyContent: 'space-between', fontSize: px(9.5), color: DIM, marginTop: px(4) }, h('div', {}, b ? String(b.start) : ''), h('div', { color: '#fff', fontWeight: 600 }, b && b.wk != null ? (b.wk >= 0 ? '+' : '') + b.wk + ' lb this week' : ''), h('div', {}, b ? String(b.goal) : ''))));
@@ -164,12 +166,22 @@ export async function renderWall(d, opts = {}) {
     h('div', { justifyContent: 'space-between', fontSize: px(11.5) }, h('div', { fontWeight: 600 }, name), h('div', {}, h('div', { fontWeight: 700, color: st(v, g) }, Math.round(v).toLocaleString('en-US')), h('div', { color: DIM, marginLeft: px(3) }, '/ ' + g.toLocaleString('en-US') + unit))),
     h('div', { height: px(5), borderRadius: px(5), background: FAINT, marginTop: px(4) }, v > 0 ? h('div', { width: Math.max(px(5), Math.round(barW * Math.min(1, v / g))), height: px(5), borderRadius: px(5), background: st(v, g) }) : null));
   const done = f.week.filter((x, i) => i < d.dow && x.cal > 0), avg = (k) => Math.round(done.reduce((a, x) => a + x[k], 0) / done.length);
-  const food = card(fullW, wd ? px(103) : px(96), label('Food today', '#ffb37a', done.length ? 'week avg ' + avg('cal').toLocaleString('en-US') + ' · ' + avg('pro') + 'g' : null),
+  const food = card(fullW, wd ? px(103) : px(packed ? 86 : 96), label('Food today', '#ffb37a', done.length ? 'week avg ' + avg('cal').toLocaleString('en-US') + ' · ' + avg('pro') + 'g' : null),
     h('div', { flex: 1, justifyContent: 'space-between', alignItems: 'flex-end' },
       h('div', { flexDirection: 'column' }, bar('Calories', f.cal, f.cal_t, '', 0), bar('Protein', f.pro, f.pro_t, 'g', px(7))),
       h('div', {}, f.week.map((x, i) => { const r = x.cal / f.cal_t, today = i === d.dow; return h('div', { flexDirection: 'column', alignItems: 'center', width: px(13), marginLeft: px(6), opacity: i > d.dow ? 0.45 : 1 },
         h('div', { width: px(13), height: px(34), borderRadius: px(3), background: 'rgba(255,255,255,.12)', alignItems: 'flex-end', overflow: 'hidden' }, x.cal > 0 ? h('div', { width: px(13), height: Math.round(px(34) * Math.min(1, r)), background: today ? st(x.cal, f.cal_t) : rate(r) }) : null),
         h('div', { fontSize: px(8.5), marginTop: px(2), color: today ? '#fff' : DIM, fontWeight: today ? 700 : 400 }, 'MTWTFSS'[i])); }))));
+
+  // vitals strip (lock screen only): recovery and sleep in one slim line, the least important, so it sits last
+  const sleepCol = sl ? (sl.asleep_h >= 7.5 ? GREEN : sl.asleep_h >= 6.5 ? AMBER : RED) : DIM;
+  const vcell = (k, v, u, color = '#fff') => h('div', { flexDirection: 'column', alignItems: 'flex-start' },
+    h('div', { fontSize: px(8.5), fontWeight: 600, color: DIM, letterSpacing: px(0.4) }, k),
+    h('div', { alignItems: 'baseline', marginTop: px(2) }, h('div', { fontSize: px(17), fontWeight: 600, color }, v == null ? '–' : String(v)), u ? h('div', { fontSize: px(9), color: DIM, marginLeft: px(2) }, u) : null));
+  const vitals = packed && card(fullW, px(50),
+    h('div', { flex: 1, alignItems: 'center', justifyContent: 'space-between' },
+      vcell('RECOVERY', score == null ? null : score + '%', null, rc), vcell('SLEEP', sl && sl.asleep_h, 'h', sleepCol), vcell('SLEEP SCORE', sl && sl.performance != null ? sl.performance + '%' : null),
+      vcell('HRV', rec && rec.hrv, 'ms'), vcell('RHR', rec && rec.rhr, 'bpm'), vcell('STRAIN', d.strain)));
 
   // quote (full layout only)
   const qt = d.quote && d.quote.t, QC = { Reminder: '#ffd29a', Affirmation: '#b9f5d0', Kickstarter: '#9fd0ff', Manifest: '#e3c9ff', Identity: '#ffb8d2' };
@@ -182,7 +194,7 @@ export async function renderWall(d, opts = {}) {
   const placed = [];
   // lock screen: the quote is plain text in the sky under the clock, the cards start below the peak
   const quoteText = !wd && full && qt;
-  let y = wd ? 0 : opts.top ? top : px(quoteText ? 322 : full ? 234 : 462);
+  let y = wd ? 0 : opts.top ? top : px(packed && quoteText ? 252 : quoteText ? 322 : full ? 234 : 462);
   if (quoteText) placed.push(h('div', { position: 'absolute', left: px(34), top: px(205), width: W - 2 * px(34), justifyContent: 'center', textAlign: 'center', fontSize: px(qt.length > 110 ? 10.5 : qt.length > 70 ? 11.5 : 13), fontWeight: 600, lineHeight: 1.3, color: 'rgba(255,255,255,.9)', textShadow: `0 ${px(1)}px ${px(6)}px rgba(0,0,0,.55)` }, qt));
   // home screen widgets sit on the blurred home picture, cut from roughly where the widget lives on the page (pt on a 440 wide screen)
   const SLOT = { main: [24, 96], top: [24, 512] }; // measured on Mo's phone: large on top, medium under it
@@ -190,9 +202,10 @@ export async function renderWall(d, opts = {}) {
   const put = (c, x) => placed.push(h('div', { position: 'absolute', left: x, top: y, width: c.w, height: c.hgt, borderRadius: px(24), overflow: 'hidden', ...(mono ? {} : { boxShadow: `0 ${px(8)}px ${px(22)}px rgba(0,0,0,.30)` }),
     ...(bg && !wd ? { backgroundImage: `url(${bg.blur})`, backgroundSize: `${W}px ${H}px`, backgroundPosition: `-${x}px -${y}px`, backgroundRepeat: 'no-repeat' } : {}) }, c.inner));
   const line = (a, b2) => { if (!a) return; put(a, side); if (b2) put(b2, side + colW + gap); y += a.hgt + gap; };
+  if (packed) { if (!quoteText) line(quote); line(calls); line(gym, bulk); line(food); line(vitals); }
   if (wd === 'top') { line(quote); line(calls); }
   else if (wd === 'main') { line(recovery, sleep); line(gym, bulk); line(food); }
-  else { if (!quoteText) line(quote); line(calls); if (full) { line(recovery, sleep); line(gym, bulk); } else line(recovery, gym); line(food); }
+  else if (!packed) { if (!quoteText) line(quote); line(calls); if (full) { line(recovery, sleep); line(gym, bulk); } else line(recovery, gym); line(food); }
   const tree = h('div', { position: 'relative', width: W, height: H, ...(mono ? {} : { backgroundColor: '#000' }), color: '#fff', fontFamily: 'Inter',
     ...(bg ? { backgroundImage: `url(${wd ? bg.home : bg.full})`, backgroundSize: wd ? '1320px 2868px' : `${W}px ${H}px`, backgroundPosition: `-${wx}px -${wy}px`, backgroundRepeat: 'no-repeat' } : {}) },
     wd && bg ? h('div', { position: 'absolute', left: 0, top: 0, width: W, height: H, backgroundColor: 'rgba(0,0,0,.12)' }) : null, ...placed);
