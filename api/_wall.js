@@ -101,7 +101,7 @@ export async function renderWall(d, opts = {}) {
 
   // calls
   const evs = d.events.slice(0, packed && d.calls_left <= 1 ? 1 : 2);
-  const calls = card(fullW, wd ? px(82) : px(packed ? (d.calls_left > 1 ? 76 : 58) : full ? 84 : 80),
+  const calls = card(fullW, wd ? px(82) : px(packed ? (d.calls_left > 1 ? 76 : 68) : full ? 84 : 80),
     h('div', { flex: 1 },
       // no date here: the phone already shows it above the clock
       h('div', { flexDirection: 'column', width: px(84), justifyContent: 'center' },
