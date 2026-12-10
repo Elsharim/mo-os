@@ -89,7 +89,7 @@ export async function renderWall(d, opts = {}) {
   const s = wd ? W / 364 : W / 402, px = (n) => Math.round(n * s);
   const top = wd ? 0 : px(Number(opts.top) || 0);
   const gap = px(packed ? 10 : 10), side = wd ? 0 : px(16), colW = Math.floor((W - 2 * side - gap) / 2), fullW = W - 2 * side;
-  const P = px(packed ? 16 : full ? 15 : 13), B = Math.max(1, px(0.5));
+  const P = px(packed ? 13 : full ? 15 : 13), B = Math.max(1, px(0.5));
   // satori sizes are content-box, so take padding and border off the outer size
   const mono = !!(wd && opts.mono); // white on clear, for the iPhone's Clear icon style: the phone supplies the glass
   const glass = opts.bg !== 'black';
@@ -101,12 +101,12 @@ export async function renderWall(d, opts = {}) {
 
   // calls
   const evs = d.events.slice(0, packed && d.calls_left <= 1 ? 1 : 2);
-  const calls = card(fullW, wd ? px(82) : px(packed ? (d.calls_left > 1 ? 76 : 68) : full ? 84 : 80),
-    h('div', { flex: 1 },
+  const calls = card(fullW, wd ? px(82) : px(packed ? 70 : full ? 84 : 80),
+    h('div', { flex: 1, alignItems: 'center', marginTop: packed ? -px(4) : 0 },
       // no date here: the phone already shows it above the clock
       h('div', { flexDirection: 'column', width: px(84), justifyContent: 'center' },
-        h('div', { fontSize: px(34), fontWeight: 300, lineHeight: 1, letterSpacing: -px(1) }, String(d.calls_left)),
-        h('div', { fontSize: px(10.5), color: DIM, marginTop: px(4) }, d.calls_left === 1 ? 'call left' : 'calls left')),
+        h('div', { fontSize: px(packed ? 30 : 34), fontWeight: 300, lineHeight: 1, letterSpacing: -px(1) }, String(d.calls_left)),
+        h('div', { fontSize: px(10.5), color: DIM, marginTop: px(packed ? 5 : 4) }, d.calls_left === 1 ? 'call left' : 'calls left')),
       h('div', { flexDirection: 'column', flex: 1, justifyContent: 'center' },
         evs.length ? evs.map((e, i) => h('div', { marginTop: i ? px(5) : 0, alignItems: 'stretch' },
           h('div', { width: px(2.5), borderRadius: px(2), background: i === 0 ? '#c9b8ff' : 'rgba(255,255,255,.25)', marginRight: px(8) }),
@@ -142,7 +142,7 @@ export async function renderWall(d, opts = {}) {
   // gym (the compact layout also carries the weight)
   const n = d.gym.filter((x) => x.done).length, exp = d.gym_goal * (d.dow + 1) / 7, b = d.bulk;
   const gym = card(colW, rowH, label('Gym this week', DIM, !full && b ? b.lb + ' lb' : null),
-    big(n, n >= exp - 0.5 ? GREEN : n >= exp - 1.5 ? AMBER : RED, '/ ' + d.gym_goal, packed ? 30 : full ? 40 : 30),
+    big(n, n >= exp - 0.5 ? GREEN : n >= exp - 1.5 ? AMBER : RED, '/ ' + d.gym_goal, packed ? 28 : full ? 40 : 30),
     h('div', { marginTop: 'auto', justifyContent: 'space-between' }, d.gym.map((x, i) => {
       const missed = !x.done && !x.future && !x.today, bw = x.done || missed ? 0 : px(1.5), D = px(14);
       return h('div', { flexDirection: 'column', alignItems: 'center' },
@@ -153,7 +153,7 @@ export async function renderWall(d, opts = {}) {
   // bulk (full layout only)
   const bp = b ? Math.max(0, Math.min(1, (b.lb - b.start) / (b.goal - b.start))) : 0;
   const bulk = full && card(colW, rowH, label('Weight'),
-    big(b ? b.lb : '–', '#fff', 'lb', packed ? 30 : 40),
+    big(b ? b.lb : '–', '#fff', 'lb', packed ? 28 : 40),
     h('div', { flexDirection: 'column', marginTop: 'auto' },
       h('div', { height: px(6), borderRadius: px(6), background: FAINT }, h('div', { width: Math.max(px(6), Math.round((colW - 2 * P) * bp)), height: px(6), borderRadius: px(6), background: GREEN })),
       h('div', { justifyContent: 'space-between', fontSize: px(9.5), color: DIM, marginTop: px(4) }, h('div', {}, b ? String(b.start) : ''), h('div', { color: '#fff', fontWeight: 600 }, b && b.wk != null ? (b.wk >= 0 ? '+' : '') + b.wk + ' lb this week' : ''), h('div', {}, b ? String(b.goal) : ''))));
@@ -166,9 +166,9 @@ export async function renderWall(d, opts = {}) {
     h('div', { justifyContent: 'space-between', fontSize: px(11.5) }, h('div', { fontWeight: 600 }, name), h('div', {}, h('div', { fontWeight: 700, color: st(v, g) }, Math.round(v).toLocaleString('en-US')), h('div', { color: DIM, marginLeft: px(3) }, '/ ' + g.toLocaleString('en-US') + unit))),
     h('div', { height: px(5), borderRadius: px(5), background: FAINT, marginTop: px(4) }, v > 0 ? h('div', { width: Math.max(px(5), Math.round(barW * Math.min(1, v / g))), height: px(5), borderRadius: px(5), background: st(v, g) }) : null));
   const done = f.week.filter((x, i) => i < d.dow && x.cal > 0), avg = (k) => Math.round(done.reduce((a, x) => a + x[k], 0) / done.length);
-  const food = card(fullW, wd ? px(103) : px(packed ? 94 : 96), label('Food today', '#ffb37a', done.length ? 'week avg ' + avg('cal').toLocaleString('en-US') + ' · ' + avg('pro') + 'g' : null),
-    h('div', { flex: 1, justifyContent: 'space-between', alignItems: 'flex-end' },
-      h('div', { flexDirection: 'column' }, bar('Calories', f.cal, f.cal_t, '', 0), bar('Protein', f.pro, f.pro_t, 'g', px(7))),
+  const food = card(fullW, wd ? px(103) : px(packed ? 96 : 96), label('Food today', '#ffb37a', done.length ? 'week avg ' + avg('cal').toLocaleString('en-US') + ' · ' + avg('pro') + 'g' : null),
+    h('div', { flex: 1, justifyContent: 'space-between', alignItems: 'flex-end', marginTop: packed ? px(8) : 0 },
+      h('div', { flexDirection: 'column' }, bar('Calories', f.cal, f.cal_t, '', 0), bar('Protein', f.pro, f.pro_t, 'g', px(packed ? 9 : 7))),
       h('div', {}, f.week.map((x, i) => { const r = x.cal / f.cal_t, today = i === d.dow; return h('div', { flexDirection: 'column', alignItems: 'center', width: px(13), marginLeft: px(6), opacity: i > d.dow ? 0.45 : 1 },
         h('div', { width: px(13), height: px(34), borderRadius: px(3), background: 'rgba(255,255,255,.12)', alignItems: 'flex-end', overflow: 'hidden' }, x.cal > 0 ? h('div', { width: px(13), height: Math.round(px(34) * Math.min(1, r)), background: today ? st(x.cal, f.cal_t) : rate(r) }) : null),
         h('div', { fontSize: px(8.5), marginTop: px(2), color: today ? '#fff' : DIM, fontWeight: today ? 700 : 400 }, 'MTWTFSS'[i])); }))));
@@ -185,7 +185,7 @@ export async function renderWall(d, opts = {}) {
   const vcell = (k, v, u, color = '#fff') => h('div', { flexDirection: 'column', alignItems: 'flex-start' },
     h('div', { fontSize: px(8.5), fontWeight: 600, color: DIM, letterSpacing: px(0.4) }, k),
     h('div', { alignItems: 'baseline', marginTop: px(2) }, h('div', { fontSize: px(18), fontWeight: 500, color }, v == null ? '–' : String(v)), u ? h('div', { fontSize: px(9), color: DIM, marginLeft: px(2) }, u) : null));
-  const vitals = packed && card(fullW, px(54),
+  const vitals = packed && card(fullW, px(60),
     h('div', { flex: 1, alignItems: 'center', justifyContent: 'space-between' },
       vcell('RECOVERY', score == null ? null : score + '%', null, rc), vcell('SLEEP', sl && sl.asleep_h, 'h' + (sl && sl.performance != null ? '  ' + sl.performance + '%' : ''), sleepCol),
       vcell('HRV', rec && rec.hrv, 'ms'), vcell('RHR', rec && rec.rhr, 'bpm'), vcell('STRAIN', d.strain)));
