@@ -527,5 +527,17 @@ export default [
 {
 "c": "Manifest",
 "t": "You shouldn't have a goal, you should be the goal."
+},
+{
+"c": "Reminder",
+"t": "An animal is driven by its instincts. A human has the ability to recognize those same instincts and consciously choose whether to act on them."
+},
+{
+"c": "Reminder",
+"t": "Don't throw a life raft. Ask, mute, let them swim."
+},
+{
+"c": "Identity",
+"t": "All those things you're worried about being seen as, you already are."
 }
 ];
