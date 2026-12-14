@@ -1,4 +1,4 @@
-import {identity, mergeAccounts, upsertSubscriptions, todayLA, day} from './_ledger.js';
+import {withEvidence, identity, mergeAccounts, upsertSubscriptions, todayLA, day} from './_ledger.js';
 const revisions = new WeakMap();
 // Money: daily snapshots of Mo's accounts (balances by account + currency) and
 // monthly income / spend, pushed by Grok from his Plaid connection (log_money).
@@ -58,6 +58,7 @@ async function fxToCad(s) {
 }
 
 export async function logMoney(a) {
+  a = withEvidence(a);
   const date = day(a.date || todayLA(),todayLA());
   const s = await load();
   const latest = Object.keys(s.days).sort().at(-1);

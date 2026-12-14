@@ -70,3 +70,19 @@ export function upsertSubscriptions(existing=[], updates, accounts, date) {
   if(rows.size>500) throw Error('Subscription storage limit');
   return [...rows.values()];
 }
+
+// Older clients only expose the note field for source annotations. Decode
+// evidence only. Account identity and balance still come from the typed rows.
+export function withEvidence(input){
+  if(typeof input.note!=='string'||!input.note.startsWith('evidence-v1:'))return input;
+  const evidence=JSON.parse(input.note.slice('evidence-v1:'.length));
+  const rows=input.accounts||[], dates=evidence.balances||[];
+  if(!Array.isArray(rows)||!Array.isArray(dates)||dates.length!==rows.length||
+     (evidence.subscriptions&&!Array.isArray(evidence.subscriptions))) throw Error('Mismatch in evidence rows');
+  const accounts=rows.map((row,i)=>{
+    const {name,currency,source,balance_date,statement}=dates[i];
+    if(name!==row.name||currency!==row.currency||!source||!balance_date) throw Error('Match evidence to account in order');
+    return {...row,source,balance_date,statement};
+  });
+  return {...input,accounts,note:undefined,subscriptions:evidence.subscriptions||input.subscriptions};
+}

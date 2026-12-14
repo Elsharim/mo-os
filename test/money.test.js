@@ -48,3 +48,14 @@ test('encrypted round trip retains zero, statements and original source dates',a
   assert.equal(d.as_of,'2025-03-06');
   assert.ok(!JSON.stringify(doc).includes('Music'));
 });
+
+test('legacy client can annotate balances but cannot substitute them',async()=>{
+  const {withEvidence}=await import('../api/_ledger.js');
+  const note='evidence-v1:'+JSON.stringify({balances:[{...card,balance:999}]});
+  const result=withEvidence({accounts:[card],note});
+  assert.equal(result.accounts[0].balance,30);
+  assert.equal(result.note,undefined);
+  assert.throws(()=>withEvidence({accounts:[cash],note}));
+  assert.throws(()=>withEvidence({accounts:[],note}));
+  assert.equal(withEvidence({accounts:[cash],note:'ordinary'}).note,'ordinary');
+});
