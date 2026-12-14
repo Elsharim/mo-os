@@ -6,7 +6,7 @@ import { whoopSummary } from './_whoop.js';
 import { healthSummary, localDateISO, mondayOf } from './_health.js';
 import { hevySummary } from './_hevy.js';
 import { calendarToday, storePushed, queueAdd, queuePending, queueAck } from './_cal.js';
-import { logMoney, moneySummary } from './_money.js';
+import { bankAction, logMoney, moneySummary } from './_money.js';
 import { callsSummary } from './_work.js';
 import { leaveNote, readNotes } from './_notes.js';
 import { isConnected as gcalConnected, createEvent as gcalCreate, deleteEvent as gcalDelete } from './_gcal.js';
@@ -148,6 +148,12 @@ export default async function handler(req, res) {
     return;
   }
   if (!authed(req)) { res.status(401).json({ error: 'Unauthorized' }); return; }
+  if(view0==='bank'){
+    res.setHeader('Cache-Control','no-store');
+    if(req.method!=='POST'||!req.headers['x-moos-secret']||req.headers.authorization||!/^application\/json/i.test(req.headers['content-type']||''))return res.status(403).end();
+    try{return res.status(200).json(await bankAction(req.body.action,req.body));}
+    catch{return res.status(400).json({error:'Check your connection. If claiming failed, revoke that token before creating another.'});}
+  }
   const view = req.query.view || 'today';
   res.setHeader('Cache-Control', 'no-store');
   try {
@@ -221,7 +227,7 @@ export default async function handler(req, res) {
       if(!Array.isArray(items)||!items.length||items.length>100) return res.status(400).json({error:'Invalid selection'});
       return res.status(200).json(await logMoney({subscriptions:items}));
     }
-    if (view === 'money') { res.status(200).json(await moneySummary(Math.min(400, Number(req.query.days) || 90))); return; }
+    if (view === 'money') { res.status(200).json(await moneySummary(Math.min(400, Number(req.query.days) || 90),true)); return; }
     res.status(404).json({ error: 'Unknown view' });
   } catch (e) {
     res.status(500).json({ error: String((e && e.message) || e) });

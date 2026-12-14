@@ -194,8 +194,8 @@ const TOOLS = [{
   } }
 }, {
   name: 'money',
-  description: "Check each account source and balance_date before answering. Missing dates are unverified. Review subscriptions are excluded from confirmed spend. Money from MO OS: net worth in CAD and its 30 day change, every account balance, cash vs investments, runway in months, this month's income, spending, saved %, top spending, and tax to set aside. Use it for money questions and in the night check-in / Sunday review.",
-  inputSchema: { type: 'object', properties: { days: { type: 'number', description: 'History length for net worth, default 90' } } }
+  description: "Read bank_feed for linked balances and posted transactions. Check status, gaps, source and balance_date before answering. Use full_bank_history for up to 60 days, otherwise latest 20 per linked account. Missing dates are unverified. Review subscriptions are excluded from confirmed spend. Money from MO OS: net worth in CAD and its 30 day change, every account balance, cash vs investments, runway in months, this month's income, spending, saved %, top spending, and tax to set aside. Use it for money questions and in the night check-in / Sunday review.",
+  inputSchema: { type: 'object', properties: { days: { type: 'number', description: 'History length for net worth, default 90' }, full_bank_history: {type:'boolean'} } }
 }, {
   name: 'log_payout',
   description: "Record a Poppy payout (his monthly contractor income). Pass the date the money was sent, the gross amount and currency (usually USD). MO OS converts to CAD at that day's rate and uses it for the 2026 tax estimate. Logging the same date again replaces it.",
@@ -445,7 +445,7 @@ async function handle(msg) {
           : name === 'log_money'
             ? JSON.stringify(await logMoney(args))
           : name === 'money'
-            ? JSON.stringify(await moneySummary(Number(args.days) || 90))
+            ? JSON.stringify(await moneySummary(Number(args.days) || 90,args.full_bank_history===true))
           : name === 'note_for_claude'
             ? JSON.stringify(await leaveNote({ from: 'grok', to: 'claude', text: args.text, topic: args.topic }))
           : name === 'notes_from_claude'

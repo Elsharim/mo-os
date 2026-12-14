@@ -1,3 +1,4 @@
+import {claimToken,fetchAccounts,preview,mapRows,latestRows,ingest,summary} from './_bridge.js';
 import {withEvidence, identity, mergeAccounts, upsertSubscriptions, todayLA, day} from './_ledger.js';
 const revisions = new WeakMap();
 // Money: daily snapshots of Mo's accounts (balances by account + currency) and
@@ -84,6 +85,14 @@ export async function logMoney(a) {
       type, currency: cur, balance: r2(bal), cad: r2(bal * (rates[cur] || FX_DEFAULT[cur] || 1))
     };
   });
+  // Only the connected source may replace a mapped balance. Statement details
+  // can still be attached independently without changing the observed amount.
+  for(const [i,row] of updates.entries()){
+    const old=previous.find(x=>identity(x)===identity(row));
+    if(old&&s.bank?.links?.some(m=>m.target===identity(old))){
+      updates[i]={...old,statement:row.statement||old.statement};
+    }
+  }
   const accounts = mergeAccounts(previous,updates,date);
   if (!updates.length) throw new Error('Give at least one account with a balance.');
   // liabilities count against net worth
@@ -115,7 +124,7 @@ export async function setMoneySettings(t) {
   return s.settings;
 }
 
-export async function moneySummary(days = 90) {
+export async function moneySummary(days = 90, fullBank = false) {
   const s = await load();
   const keys = Object.keys(s.days).sort();
   const latestKey = keys[keys.length - 1];
@@ -140,6 +149,7 @@ export async function moneySummary(days = 90) {
     as_of: latestKey || null,
     net_worth_cad: latest ? latest.net_worth_cad : null,
     change_30d_cad: latest && prevKey ? r2(latest.net_worth_cad - s.days[prevKey].net_worth_cad) : null,
+    bank_feed:summary(s,fullBank),
     subscriptions: s.subscriptions || [],
     accounts: (latest?.accounts||[]).map(x=>({...x, source:x.source||'unknown',balance_date:x.balance_date||null,
       ...(x.type==='credit'?{trend:hist.flatMap(h=>{
@@ -225,4 +235,42 @@ export function taxPicture(s, reserveCad) {
     set_aside_next_payout_cad: r2(nextPay * (est.effective_rate / 100)),
     deadlines: TAX_2026.deadlines
   };
+}
+
+export async function bankAction(action,body={}){
+  const s=await load();
+  if(action==='disconnect'){
+    delete s.bank;
+    await save(s);
+    return {status:'off'};
+  }
+  if(action==='connect'){
+    if(s.bank)throw Error('Already configured');
+    const access=await claimToken(body.token);
+    s.bank={access,status:'mapping',links:[]};
+    await save(s);
+    return bankAction('preview');
+  }
+  const b=s.bank;
+  if(!b)return {status:'off'};
+  if(action==='preview'){
+    if(b.links.length)throw Error('Already mapped');
+    const options=preview(await fetchAccounts(b.access));
+    return {status:'mapping',options,targets:latestRows(s).filter(x=>x.currency==='CAD').map(x=>({target:identity(x),name:x.name,type:x.type}))};
+  }
+  if(action==='map'){
+    if(b.links.length)throw Error('Already mapped');
+    const data=await fetchAccounts(b.access);
+    b.links=mapRows(body.links,latestRows(s),preview(data));
+    ingest(s,data);
+  }else if(action==='sync'){
+    if(!b.links.length||Date.now()-Date.parse(b.attempt)<3600000)return summary(s);
+    let data;
+    try{data=await fetchAccounts(b.access);}
+    catch(e){b.status=e.message==='reconnect'?'reconnect':'unavailable';}
+    if(data)ingest(s,data);
+  }else throw Error('Unknown operation');
+  b.attempt=new Date().toISOString();
+  await save(s);
+  return summary(s);
 }

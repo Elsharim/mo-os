@@ -7125,21 +7125,79 @@ function mnAccounts(d){
   const {byInst,instSum,instOrder}=mnParts(d);
   if(!d.as_of)return '<div class="card"><div class="mn-empty">No balances yet. Tell Grok <b>"log my balances"</b>.</div></div>';
   return `<div class="bd-cap" style="margin:-6px 0 14px">Snapshot · ${dateLbl(d.as_of)}</div>
+    <button class="btn" data-mntab="bank" style="margin-bottom:16px">Bank sync · ${esc(d.bank_feed?.status||'off')} →</button>
     <div class="mn-cols">${instOrder.map(inst=>`<div class="card" style="margin-bottom:16px"><h3>${esc(inst)} <span class="h3sub">${cad(instSum(inst))}</span></h3>${byInst[inst].sort((a,b)=>b.cad-a.cad).map(a=>`<div class="mn-acc ${['credit','loan'].includes(a.type)?'neg':''}"><div><div class="n">${esc(a.name)}</div><div class="i">${esc(TYPE_LBL[a.type]||a.type)} · ${mnSource(a)}</div></div><div class="b">${['credit','loan'].includes(a.type)?'-':''}${moneyFmt(a.balance,a.currency)}${a.currency!=='CAD'?`<small>${cad(a.cad)} CAD</small>`:''}</div></div>`).join('')}</div>`).join('')}</div>`;
+}
+function mnBank(d){
+  const b=d.bank_feed||{status:'off'};
+  const intro=`<h3>Bank connection</h3><p class="bd-cap">Read-only · Daily refresh · CAD accounts</p>`;
+  const setup=`<p>Connect through <a href="https://bridge.simplefin.org/simplefin/create" target="_blank" rel="noreferrer" style="color:var(--accent)">SimpleFIN Bridge ↗</a>. Choose only the accounts you want to share. Check the fee and MX permissions before you agree.</p>
+    <p class="bd-cap">Use a one-time setup token here. Never enter bank passwords or codes. Mo OS stores the connection encrypted. Selected balances and recent posted transactions will be available to assistants with Money access.</p>
+    <div class="mn-inputs"><input id="bank-token" type="password" autocomplete="off" placeholder="SimpleFIN setup token" aria-label="SimpleFIN setup token"><button class="btn" data-bank="connect">Preview accounts</button></div>`;
+  const status={connected:'Connected',partial:'Some data may be missing. Check SimpleFIN.',reconnect:'Access revoked. Reconnect in SimpleFIN.',unavailable:'Refresh failed. Showing saved records.',mapping:'Choose the matching accounts below.'};
+  return `<div class="mn-stack"><div class="card">${intro}${b.status==='off'?setup:`
+    <p>${esc(status[b.status]||'Check connection')}</p>
+    <div class="bd-cap">${b.checked?'Last response · '+esc(new Date(b.checked).toLocaleString()):'Waiting for first import'}</div>
+    <div class="mn-inputs"><button class="btn" data-bank="${b.status==='mapping'?'preview':'sync'}">${b.status==='mapping'?'Show accounts':'Refresh · hourly limit'}</button>
+    <button class="btn" data-bank="disconnect">Disconnect</button></div>`}
+    <div id="bank-map"></div><div role="status" id="bank-info"></div></div>
+    ${(b.accounts||[]).map(a=>`<div class="card"><h3>${esc(a.account)} · ${a.count} posted</h3>
+    <div class="bd-cap">${a.gap?'Check feed · ':''}Up to 60 days · ${b.limited?'Latest 600 across accounts · ':''}CAD</div>
+    ${a.transactions.map(t=>`<div class="mn-line"><div>${esc(t.description)}<div class="bd-cap">${esc(t.date)}</div></div><b>${moneyFmt(t.amount,'CAD')}</b></div>`).join('')}</div>`).join('')}</div>`;
+}
+function bindBank(el){
+  let options=[],targets=[];
+  const map=el.querySelector('#bank-map'), info=el.querySelector('#bank-info');
+  el.onclick=async e=>{
+    const btn=e.target.closest('[data-bank]');
+    if(!btn||el.dataset.busy)return;
+    const action=btn.dataset.bank, body={action};
+    if(action==='disconnect'&&!confirm('Remove the connection and its posted transaction cache? Saved balances remain. Revoke the token separately in SimpleFIN.'))return;
+    if(action==='connect'){
+      const field=el.querySelector('#bank-token');
+      body.token=field.value.trim();field.value='';
+      if(!body.token){info.textContent='Enter a setup token.';return;}
+    }
+    if(action==='map'){
+      body.links=options.flatMap((o,i)=>{
+        const v=el.querySelector('#link-'+i).value;
+        if(v==='')return [];
+        const target=targets[Number(v)];
+        return [{id:o.id,target:target.target,invert:target.type==='credit'&&o.balance<0}];
+      });
+      if(!body.links.length){info.textContent='Choose at least one match.';return;}
+    }
+    el.dataset.busy='1';info.textContent='Checking connection…';
+    try{
+      const r=await fetch('/api/life?view=bank',{method:'POST',headers:{'content-type':'application/json','x-moos-secret':mediaSecret()},body:JSON.stringify(body)});
+      if(!r.ok)throw Error();
+      const result=await r.json();
+      delete _life.money;
+      if(result.options){
+        options=result.options;targets=result.targets;
+        map.innerHTML=options.map((o,i)=>`<label class="mn-inputs"><span>${esc(o.label)} · ${moneyFmt(o.balance,'CAD')} · ${esc(o.date)}</span><select id="link-${i}"><option value="">Skip</option>${targets.map((t,j)=>`<option value="${j}">${esc(t.name)} · ${esc(t.type)}</option>`).join('')}</select></label>`).join('')+
+        '<p class="bd-cap">Match each account once. For credit cards only, a negative preview means debt. Skip cards with a credit balance until verified.</p><button class="btn" data-bank="map">Save matches and start daily sync</button><button class="btn" data-bank="disconnect">Disconnect</button>';
+        info.textContent=options.length?'':'No eligible CAD balances. Check your institution connection in SimpleFIN.';
+      }else if(currentView==='money')renderMoney();
+    }catch{
+      delete _life.money;
+      info.textContent=action==='connect'?'Refresh the page to check whether the token was claimed. If it failed, revoke it in SimpleFIN before creating another.':'Could not verify this action. Refresh and check the connection and account matches.';
+    }finally{delete el.dataset.busy;}
+  };
 }
 function moneyHTML(d){
   if(!d||d.error)return '<div class="bd-empty">Could not load right now.</div>';
-  return ({overview:mnOverview,cards:mnCards,subscriptions:mnSubs,tax:mnTax,accounts:mnAccounts}[mnTab]||mnOverview)(d);
+  return ({overview:mnOverview,bank:mnBank,cards:mnCards,subscriptions:mnSubs,tax:mnTax,accounts:mnAccounts}[mnTab]||mnOverview)(d);
 }
 function renderMoney(){
-  const tabs=[['overview','Overview'],['cards','Cards'],['subscriptions','Subscriptions'],['accounts','Accounts'],['tax','Tax']];
+  const tabs=[['overview','Overview'],['bank','Bank sync'],['cards','Cards'],['subscriptions','Subscriptions'],['accounts','Accounts'],['tax','Tax']];
   main.innerHTML=`<div class="view"><div class="head"><div><h2 class="sec">Money</h2><p class="sec-sub">${mnTab==='tax'?'2026 estimate':'Balances and recurring payments'}</p></div></div>
-    <div class="bd-top"><div class="bd-tabs bd-tabs-u">${tabs.map(([k,l])=>`<button class="bd-tab ${mnTab===k?'on':''}" data-mt="${k}">${l}</button>`).join('')}</div></div>
+    <div class="bd-top"><div class="bd-tabs bd-tabs-u" style="flex-wrap:wrap">${tabs.map(([k,l])=>`<button class="bd-tab ${mnTab===k?'on':''}" data-mt="${k}">${l}</button>`).join('')}</div></div>
     <div id="mn"><div class="bd-empty">Loading…</div></div></div>`;
   main.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{mnTab=b.dataset.mt;try{localStorage.setItem('os:mnTab',mnTab);}catch(_){}renderMoney();});
   const paint=(d)=>{const el=document.getElementById('mn');if(!el||currentView!=='money')return;
     if(d&&d.needsUnlock){el.innerHTML=`<div class="tday-connect" style="margin:0"><span>Confirm your PIN once on this device to see your money.</span><button class="btn btn-sm" id="mn-connect">Connect</button></div>`;el.querySelector('#mn-connect').onclick=async()=>{await ensureMediaSecret();renderMoney();};return;}
-    el.innerHTML=moneyHTML(d);if(mnTab==='subscriptions'&&d&&!d.error)mnBind(el,d);
+    el.innerHTML=moneyHTML(d);if(mnTab==='bank'&&d&&!d.error)bindBank(el);if(mnTab==='subscriptions'&&d&&!d.error)mnBind(el,d);
     el.querySelectorAll('[data-mntab]').forEach(c=>c.onclick=()=>{mnTab=c.dataset.mntab;try{localStorage.setItem('os:mnTab',mnTab);}catch(_){}renderMoney();});};
   if(_life.money)paint(_life.money.data);
   lifeData('money').then(paint);
