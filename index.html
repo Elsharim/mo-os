@@ -3841,7 +3841,7 @@ const DEFAULT={
   }
 };
 
-let S=null,currentView=location.hash==='#tasks'?'tasks':(window.matchMedia&&matchMedia('(max-width:700px)').matches)?'daily':'morning',saveTimer=null,habitRange=14;
+let S=null,currentView=location.hash==='#bank-sync'?'money':location.hash==='#tasks'?'tasks':(window.matchMedia&&matchMedia('(max-width:700px)').matches)?'daily':'morning',saveTimer=null,habitRange=14;
 
 const HDOTS=['var(--accent)','var(--accent-2)','var(--teal)','var(--gold)','var(--good)'];
 function dayRec(k){if(!S.days[k])S.days[k]={disc:{}};S.days[k].disc=S.days[k].disc||{};return S.days[k];}
@@ -6950,7 +6950,7 @@ function wireTimeline(){
 const cad=n=>n==null?'·':(n<0?'-':'')+'$'+nf(Math.round(Math.abs(n)));
 const TYPE_LBL={cash:'Cash',savings:'Savings',investment:'Investments',crypto:'Crypto',tax:'Tax reserve',credit:'Credit cards',loan:'Loans',other:'Other'};
 const TYPE_COL={cash:'var(--teal)',savings:'var(--good)',investment:'var(--accent)',crypto:'var(--gold)',tax:'var(--warn)',other:'rgba(255,255,255,.3)'};
-let mnTab=(()=>{try{return localStorage.getItem('os:mnTab')||'overview';}catch(_){return 'overview';}})();
+let mnTab=location.hash==='#bank-sync'?'bank':(()=>{try{return localStorage.getItem('os:mnTab')||'overview';}catch(_){return 'overview';}})();
 function mnParts(d){
   const tx=d.tax||{},est=tx.estimate||{},bt=d.by_type_cad||{};
   const invested=(bt.investment||0)+(bt.crypto||0),owed=(bt.credit||0)+(bt.loan||0);
@@ -7128,6 +7128,9 @@ function mnAccounts(d){
     <button class="btn" data-mntab="bank" style="margin-bottom:16px">Bank sync · ${esc(d.bank_feed?.status||'off')} →</button>
     <div class="mn-cols">${instOrder.map(inst=>`<div class="card" style="margin-bottom:16px"><h3>${esc(inst)} <span class="h3sub">${cad(instSum(inst))}</span></h3>${byInst[inst].sort((a,b)=>b.cad-a.cad).map(a=>`<div class="mn-acc ${['credit','loan'].includes(a.type)?'neg':''}"><div><div class="n">${esc(a.name)}</div><div class="i">${esc(TYPE_LBL[a.type]||a.type)} · ${mnSource(a)}</div></div><div class="b">${['credit','loan'].includes(a.type)?'-':''}${moneyFmt(a.balance,a.currency)}${a.currency!=='CAD'?`<small>${cad(a.cad)} CAD</small>`:''}</div></div>`).join('')}</div>`).join('')}</div>`;
 }
+window.addEventListener('hashchange',()=>{
+  if(location.hash==='#bank-sync'&&S&&cryptoKey){mnTab='bank';currentView='money';setActiveNav('money');renderMoney();}
+});
 function mnBank(d){
   const b=d.bank_feed||{status:'off'};
   const intro=`<h3>Bank connection</h3><p class="bd-cap">Read-only · Daily refresh · CAD accounts</p>`;
