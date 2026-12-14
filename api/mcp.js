@@ -1,3 +1,4 @@
+import '../task-plan.js';
 // MO OS remote MCP server: lets Grok Bot (or any MCP client) add tasks.
 // MO OS is end-to-end encrypted, so this server never sees or touches the real
 // data. Each task is sealed to the app's public key (ECDH P-256 + AES-GCM) and
@@ -23,7 +24,19 @@ const DOC_URL = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databas
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const NOT_READY = 'The MO OS inbox is not activated yet. Open MO OS once on any device, then try again.';
 
+async function livePlan(all=false) {
+  const offset=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',timeZoneName:'longOffset'}).formatToParts().find(x=>x.type==='timeZoneName').value.slice(3);
+  const [M,cal]=await Promise.all([readMirror(),calendarToday(offset,0).catch(()=>null)]);
+  const fields=new Map((M.tasks||[]).map(t=>[t.id,{ts:t.ts,completedAt:t.completedAt}]));
+  const tasks=tasksOf(M,{all}).map(t=>({...t,...fields.get(t.id)}));
+  const events=cal?.events||[];
+  return {tasks,events};
+}
 const TOOLS = [{
+  name:'task_card',
+  description:'Return the current private checklist as a PNG. Use whenever asked to show tasks. Send the image directly.',
+  inputSchema:{type:'object',properties:{}}
+},{
   name: 'add_tasks',
   description: "Add one or more tasks to Mo's MO OS task list. Optional priority: P1 (do today), P2 (this week), P3 (someday); leave it out if unsure. Optional area: Sales, Fitness, Money or Personal. Optional project: the outcome it belongs to (a new name creates the project). Text like 'MO OS: fix goals' also files it under project MO OS. Each project shows one next action: write tasks verb first and under 30 minutes. Use list_tasks to read his list.",
   inputSchema: {
@@ -69,7 +82,7 @@ const TOOLS = [{
 }, {
   name: 'update_tasks',
   description: "Change tasks in MO OS. Each update names a task by id (from list_tasks) or by name, and sets any of: name (rename), priority (P1 do today, P2 this week, P3 someday, none to clear), area (Sales, Fitness, Money, Personal), project (project name, a new name creates it, 'none' makes it loose), next_action (true = make it its project's next action), status ('completed' or 'open'). Takes effect right away for the bots; the app applies it whenever it's open.",
-  inputSchema: { type: 'object', properties: { updates: { type: 'array', minItems: 1, maxItems: 20, items: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, set: { type: 'object', properties: { name: { type: 'string' }, steps: { type: 'array', items: { type: 'string' }, description: 'Replace the open steps with this list, in order.' }, step: { type: 'string', description: 'Set the first open step (adds one if none). Empty string removes it.' }, priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'none'], description: 'Colour tier: P1 = orange, most important; P2 = amber, next up; P3 = grey, someday' }, area: { type: 'string' }, project: { type: 'string' }, next_action: { type: 'boolean' }, status: { type: 'string', enum: ['completed', 'open'] } } } }, required: ['set'] } } }, required: ['updates'] }
+  inputSchema: { type: 'object', properties: { updates: { type: 'array', minItems: 1, maxItems: 20, items: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, set: { type: 'object', properties: { waiting:{type:'boolean'},order:{type:'number'}, name: { type: 'string' }, steps: { type: 'array', items: { type: 'string' }, description: 'Replace the open steps with this list, in order.' }, step: { type: 'string', description: 'Set the first open step (adds one if none). Empty string removes it.' }, priority: { type: 'string', enum: ['P1', 'P2', 'P3', 'none'], description: 'Colour tier: P1 = orange, most important; P2 = amber, next up; P3 = grey, someday' }, area: { type: 'string' }, project: { type: 'string' }, next_action: { type: 'boolean' }, status: { type: 'string', enum: ['completed', 'open'] } } } }, required: ['set'] } } }, required: ['updates'] }
 }, {
   name: 'read_journal',
   description: "Mo's journal entries from MO OS, newest first. Optional from/to dates (YYYY-MM-DD) and limit (default 30). Each entry has a key for edit_journal.",
@@ -215,7 +228,7 @@ const TOOLS = [{
 
 const INSTRUCTIONS = [
   "MO OS is Mo's personal operating system. Tools: projects, add_tasks, complete_tasks, delete_tasks, update_tasks, list_tasks, remove_log, write_journal, read_journal, edit_journal, disciplines, tick, goals, summary, whoop (sleep/recovery), hevy (lifts), hevy_edit (log/edit workouts and routines in Hevy), food_and_weight, log_food, log_weight, remove_food, set_food_targets, log_money (push balances from Plaid), money, set_money_settings.",
-  "Tasks: capture anything he asks to remember or do with add_tasks. To plan his day, check his calendar, Close and Slack, and set priorities: P1 for what must happen today, P2 for this week, P3 for someday. Keep P1 short. Projects: a project is an outcome with exactly one next action (verb first, under 30 min); when Mo finishes one, projects shows needs_next_action, so ask him for the next one.",
+  "Tasks: read list_tasks first. Capture concise actions and skip duplicates across projects. Rank automatically using confirmed deadlines, calendar prep, commitments, blockers and impact. Respect manual overrides. Aim for three Today (P1), then Next (P2), Later (P3), or waiting=true for replies. Revisit unfinished work every morning. Never infer completion. Show task_card for a list request. For what is next give just the first actionable task. No estimates, scores or pep talks.",
   "FOOD COACH: Mo is bulking from 145 to 170 lbs. Base is 3,000 cal a day, weekly budget is 7 times that base (21,000 unless food_plan.targets.weekly_calories says otherwise), Monday to Sunday in Europe/Sarajevo, protein 150g a day. His real problem is forgetting to eat when he is locked into calls. When he sends a food photo or text, log it right away with log_food (his local date), no questions unless something is truly ambiguous. Estimate realistically from visible portions; for restaurant or delivery food assume oil and bigger portions. If he names a saved meal, pass just the name. Weigh-ins go to log_weight. 'undo' or a correction = remove_food then log again.",
   "Reply format after logging, short, exactly like this:\n<one emoji> <meal name>\n<cal> cal · <protein>g protein\n\nToday  <cal so far> / <adjusted daily target> cal\nProtein  <g so far> / <daily protein target>g\n\n<one line: what to eat next and when, tied to his next call if you know his calendar>",
   "The adjusted daily target is food_plan.today.adjusted_daily_target on log_food and food_and_weight. It does not drop as he eats today. If today.provisional is true, the target and the week remaining use the prorated budget (base times logged days plus days left), not the full weekly goal, and you say it is provisional. If today.clamped or today.note is set, the one line tells him to spread the gap, and you never tell him to eat the raw uncapped number. Protein is daily: a high day does not cover a low day. Unlogged days are unlogged, not zero. Weight trend fields on food_and_weight stay as they are.",
@@ -278,7 +291,7 @@ async function writeJournal(a) {
 
 async function addTasks(args) {
   const list = Array.isArray(args && args.tasks) ? args.tasks : [];
-  const clean = list
+  let clean = list
     .map((t) => ({
       text: String((t && t.text) || '').trim().slice(0, 500),
       area: String((t && t.area) || '').trim().slice(0, 40),
@@ -292,6 +305,11 @@ async function addTasks(args) {
     .slice(0, 20);
   if (!clean.length) throw new Error('No task text was given.');
 
+  const current=tasksOf(await readMirror());
+  const key=t=>JSON.stringify([t.project,t.name||t.text,t.area,...(t.steps||[]),t.step].map(TaskPlan.key));
+  const seen=new Set(current.map(key));
+  clean=clean.filter(t=>{const k=key(t);if(seen.has(k))return false;seen.add(k);return true;});
+  if(!clean.length)return 'Already on the list.';
   await sealToInbox(clean.map((t) => ({ ...t, src: 'Grok Bot' })));
 
   const n = clean.length, p1 = clean.filter((t) => t.priority === 'P1').length;
@@ -384,9 +402,20 @@ async function handle(msg) {
     case 'tools/list': return ok(id, { tools: TOOLS });
     case 'tools/call': {
       const name = params && params.name;
-      if (!['edit_goals', 'week', 'projects', 'add_tasks', 'complete_tasks', 'delete_tasks', 'remove_log', 'list_tasks', 'update_tasks', 'read_journal', 'edit_journal', 'disciplines', 'tick', 'goals', 'summary', 'whoop', 'hevy', 'hevy_edit', 'write_journal', 'food_and_weight', 'log_food', 'log_weight', 'remove_food', 'set_food_targets', 'log_money', 'money', 'set_money_settings', 'log_payout', 'log_calls', 'calls', 'note_for_claude', 'notes_from_claude'].includes(name)) return err(id, -32602, 'Unknown tool: ' + name);
+      if (!['task_card','edit_goals', 'week', 'projects', 'add_tasks', 'complete_tasks', 'delete_tasks', 'remove_log', 'list_tasks', 'update_tasks', 'read_journal', 'edit_journal', 'disciplines', 'tick', 'goals', 'summary', 'whoop', 'hevy', 'hevy_edit', 'write_journal', 'food_and_weight', 'log_food', 'log_weight', 'remove_food', 'set_food_targets', 'log_money', 'money', 'set_money_settings', 'log_payout', 'log_calls', 'calls', 'note_for_claude', 'notes_from_claude'].includes(name)) return err(id, -32602, 'Unknown tool: ' + name);
       try {
         const args = (params && params.arguments) || {};
+        if(name==='task_card'){
+          const {tasks,events}=await livePlan(true);
+          const {taskCard}=await import('./_taskcard.js');
+          const png=await taskCard(tasks,events);
+          return ok(id,{content:[{type:'image',mimeType:'image/png',data:png.toString('base64')}]});
+        }
+        if(name==='list_tasks'&&!args.all&&!args.priority){
+          const {tasks,events}=await livePlan();
+          const rows=Object.entries(TaskPlan.plan(tasks,events)).flatMap(([p,list])=>list.map(({deadline,hard,...t})=>({...t,section:TaskPlan.labels[p]})));
+          return ok(id,{content:[{type:'text',text:JSON.stringify(rows)}]});
+        }
         const text = name === 'whoop'
           ? await whoopSummary(Math.min(30, Math.max(1, Number(args.days) || 7))).then((d) => (d ? JSON.stringify(d) : NOT_CONNECTED))
           : name === 'log_money'

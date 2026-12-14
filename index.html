@@ -3380,7 +3380,15 @@
   .pj-rest .tk-row{opacity:.85}
   .tk-pjtag{font-size:11px;color:var(--gold);background:rgba(251,191,36,.1);border-radius:6px;padding:1px 7px;margin-right:8px;white-space:nowrap}
 </style>
-</head>
+<style>
+.tier.ti4{--tc:#bd9bea}
+.tier:before{display:none}
+.tier .task-label{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--tc);margin:14px 16px 6px}
+.tier.ti3 .task-label{color:#9197a1}
+.tier.ti1 .tr:first-of-type{background:rgba(255,130,70,.12);border-radius:12px;font-weight:700}
+.tier.ti1 .tr:first-of-type .tr-main:before{content:'FIRST';font-size:10px;letter-spacing:1.4px;color:var(--tc)}
+.ts-tiers{flex-wrap:wrap}
+</style></head>
 <body>
 <div class="shell">
   <nav class="rail">
@@ -3418,6 +3426,7 @@
   </div>
 </div>
 
+<script src="/task-plan.js"></script>
 <script>
 /* ============================================================
    PERSONAL OS
@@ -3777,7 +3786,7 @@ const DEFAULT={
   }
 };
 
-let S=null,currentView=(window.matchMedia&&matchMedia('(max-width:700px)').matches)?'daily':'morning',saveTimer=null,habitRange=14;
+let S=null,currentView=location.hash==='#tasks'?'tasks':(window.matchMedia&&matchMedia('(max-width:700px)').matches)?'daily':'morning',saveTimer=null,habitRange=14;
 
 const HDOTS=['var(--accent)','var(--accent-2)','var(--teal)','var(--gold)','var(--good)'];
 function dayRec(k){if(!S.days[k])S.days[k]={disc:{}};S.days[k].disc=S.days[k].disc||{};return S.days[k];}
@@ -3793,7 +3802,7 @@ function mirrorSnapshot(){
     outcomes:E.outcomes.filter(o=>!o.done||(o.doneAt||0)>=cutoff).map(o=>({id:o.id,name:o.name,areaId:o.areaId||null,nextId:(nextActionOf(o)||{}).id||null,ask:!nextActionOf(o)&&!o.done,done:!!o.done,ts:o.ts||0})),
     tasks:Object.values(E.tasks).filter(t=>t.status!=='completed'||(t.completedAt||0)>=cutoff).map(t=>{
       const pr=taskPriority(t);
-      return {id:t.id,name:t.name,projectId:t.projectId,outcomeId:t.outcomeId||null,today:pr==='P1',priority:pr,pri:pr==='P1'?1:pr==='P3'?3:2,status:t.status,when:t.when||null,ts:t.ts,touchedAt:t.touchedAt||t.ts||0,completedAt:t.completedAt,step:(openSteps(t)[0]||{}).text||null,steps:openSteps(t).map(x=>x.text)};
+      return {id:t.id,name:t.name,manual:t.manual,waiting:t.waiting,duplicateOf:t.duplicateOf,order:t.order,projectId:t.projectId,outcomeId:t.outcomeId||null,today:pr==='P1',priority:pr,pri:pr==='P1'?1:pr==='P3'?3:2,status:t.status,when:t.when||null,ts:t.ts,touchedAt:t.touchedAt||t.ts||0,completedAt:t.completedAt,step:(openSteps(t)[0]||{}).text||null,steps:openSteps(t).map(x=>x.text)};
     }),
     journal:Object.keys(J).sort().reverse().slice(0,120).map(k=>({key:k,title:J[k].title||'',text:J[k].text||'',ts:J[k].ts||0,done:!!J[k].done})),
     disciplines:S.disciplines||[],
@@ -4048,7 +4057,7 @@ function deleteOutcome(oid){
   Object.values(E.tasks).forEach(t=>{if(t.outcomeId===oid)t.outcomeId=null;});
 }
 function taskProject(t){if(!t||!t.projectId)return null;return execData().projects.find(p=>p.id===t.projectId)||null;}
-function openTasks(){return Object.values(execData().tasks).filter(t=>t.status!=='completed');}
+function openTasks(){return Object.values(execData().tasks).filter(t=>!t.duplicateOf&&t.status!=='completed');}
 function todayTasks(){
   const E=execData();
   const pos=id=>{const i=E.todayOrder.indexOf(id);return i===-1?1e9:i;};
@@ -4081,13 +4090,13 @@ function completeTask(id){
   const E=execData();const t=E.tasks[id];if(!t)return null;
   const o=outcomeById(t.outcomeId);
   const wasNext=!!(o&&t.status!=='completed'&&(nextActionOf(o)||{}).id===id);
-  t.status='completed';t.completedAt=Date.now();
+  t.status='completed';t.completedAt=Date.now();t.touchedAt=t.completedAt;
   E.todayOrder=E.todayOrder.filter(x=>x!==id);
   if(wasNext){o.nextId=null;o.ask=true;o.askTop=taskPriority(t)==='P1';o.lastDone=id;}
   return wasNext?o:null;
 }
 function uncompleteTask(id){
-  const t=execData().tasks[id];if(!t)return;t.status='inbox';t.completedAt=null;
+  const t=execData().tasks[id];if(!t)return;t.status='inbox';t.completedAt=null;t.touchedAt=Date.now();
   const o=outcomeById(t.outcomeId);if(o&&o.ask&&o.lastDone===id){o.ask=false;o.nextId=id;o.askTop=false;}
 }
 function deleteTask(id){
@@ -4345,23 +4354,29 @@ function stepsOf(t){
 }
 const openSteps=t=>stepsOf(t).filter(x=>!x.done);
 function tierRow(t){
+  const project=outcomeById(t.outcomeId)?.name;
   const os=openSteps(t),first=os[0];
   return `<div class="tr" data-id="${t.id}" draggable="true">
     ${tkBox(t.id,false)}
     <div class="tr-main" data-open="${t.id}">
-      <div class="tr-name"><span>${esc(t.name)}</span>${tkWhen(t)}</div>
+      <div class="tr-name"><span>${esc([project,t.name].filter(Boolean).join(" · "))}</span>${tkWhen(t)}</div>
       ${first?`<div class="tr-step"><button class="tr-sbox" data-sdone="${t.id}" data-sid="${first.id}" title="Step done"></button><span class="tr-stxt">${esc(first.text)}</span>${os.length>1?`<span class="tr-more-steps">+${os.length-1}</span>`:''}</div>`:''}
     </div>
     <button class="tr-dot" data-tier="${t.id}" title="Tap to change colour"></button>
   </div>`;
 }
 function renderTasks(){
-  ensureAreas();foldProjectsIntoSteps();
+  ensureAreas();
   const dToday=doneToday();
-  const open=openTasks().sort((a,b)=>(a.order??a.ts??0)-(b.order??b.ts??0));
-  const tier=p=>open.filter(t=>taskPriority(t)===p);
-  const block=(p,cls)=>{const list=tier(p);return `<section class="tier ${cls}" data-drop="${p}">${list.length?list.map(tierRow).join(''):`<div class="tr-empty">${p==='P1'?'Nothing here. Tap a dot to bring something up.':p==='P2'?'Nothing next up.':'Nothing for someday.'}</div>`}</section>`;};
-  const top=tier('P1').length;
+  const groups=TaskPlan.plan(openTasks().map(t=>({...t,project:outcomeById(t.outcomeId)?.name})),_life.today?.data?.calendar?.events||[]);
+  const block=(p,cls)=>{
+    const list=groups[p];
+    if(!list.length&&p==='W')return '';
+    return `<section class="tier ${cls}" data-drop="${p}">
+      <h3 class="task-label">${TaskPlan.labels[p]}</h3>
+      ${list.map(x=>tierRow(execData().tasks[x.id])).join('')}
+    </section>`;
+  };
   main.innerHTML=`<div class="view">
     <div class="head"><div><h2 class="sec">Tasks</h2></div></div>
     <div class="tk-layout"><div>
@@ -4369,10 +4384,10 @@ function renderTasks(){
       <input id="tk-add" placeholder="Add a task" autocomplete="off">
       <button class="btn solid" id="tk-add-btn">Add</button>
     </div>
-    ${block('P1','ti1')}${top>5?`<div class="tr-warn">${top} things in orange. Keep it to 5 so it means something.</div>`:''}
+    ${block('P1','ti1')}
     ${block('P2','ti2')}
-    ${block('P3','ti3')}
-    <div class="tr-hint">Tap a task to edit it and add steps. Tap the dot to change colour, or drag.</div>
+    ${block('P3','ti3')}${block('W','ti4')}
+    <div class="tr-hint">Drag to reorder · Tap a task to edit</div>
     ${dToday.length?`<div class="sect" style="margin-top:18px">
       <button class="proj-done-toggle" id="et-done-toggle">${taskDoneOpen?'▾':'▸'} ${dToday.length} done today</button>
       ${taskDoneOpen?`<div class="et-list proj-done-list">${dToday.map(t=>`<div class="et-row completed" data-id="${t.id}">${tkBox(t.id,true)}<div class="et-main"><div class="et-name">${esc(t.name)}</div></div><div class="et-actions"><button class="et-lblbtn" data-undo="${t.id}">Undo</button></div></div>`).join('')}</div>`:''}
@@ -4388,7 +4403,8 @@ function wireTiers(){
   const add=()=>{
     const v=inp.value.trim();if(!v)return;
     const pc=parseCapture(v);if(!pc.name)return;
-    const t=addTask(pc.name,{priority:pc.priority||'P2'});t.order=Date.now();
+    if(openTasks().some(t=>!t.outcomeId&&TaskPlan.key(t.name)===TaskPlan.key(pc.name)&&!t.when&&pc.mins==null)){inp.value='';etToast('Already on your list');return;}
+    const t=addTask(pc.name,{priority:pc.priority||'P2'});t.order=Date.now();t.manual=!!pc.priority;
     save();
     if(pc.mins!=null){scheduleTask(t.id,slotDate(pc.mins+pc.dayOff*1440));return;}
     renderTasks();const i=document.getElementById('tk-add');if(i){i.focus();i.value='';}
@@ -4405,7 +4421,8 @@ function wireTiers(){
   main.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>{uncompleteTask(b.dataset.undo);save();renderTasks();});
   main.querySelectorAll('[data-tier]').forEach(b=>b.onclick=e=>{
     e.stopPropagation();const id=b.dataset.tier;const t=E.tasks[id];if(!t)return;
-    setPriority(id,{P1:'P2',P2:'P3',P3:'P1'}[taskPriority(t)]);t.order=Date.now();touchTask(id);save();renderTasks();
+    const section=b.closest('.tier').dataset.drop;
+    t.manual=true;t.waiting=section==='P3';setPriority(id,{P1:'P2',P2:'P3',P3:'P3',W:'P1'}[section]);t.order=Date.now();touchTask(id);save();renderTasks();
   });
   main.querySelectorAll('[data-sdone]').forEach(b=>b.onclick=e=>{
     e.stopPropagation();const t=E.tasks[b.dataset.sdone];if(!t)return;
@@ -4425,7 +4442,13 @@ function wireTiers(){
     sec.addEventListener('drop',e=>{
       e.preventDefault();e.stopPropagation();sec.classList.remove('over');
       const id=(e.dataTransfer&&e.dataTransfer.getData('text/plain'))||_dragId;const t=E.tasks[id];if(!t)return;
-      setPriority(id,sec.dataset.drop);t.order=Date.now();save();renderTasks();
+      const p=sec.dataset.drop;
+      t.waiting=p==='W';setPriority(id,t.waiting?'P3':p);
+      const rows=[...sec.querySelectorAll('.tr')].filter(r=>r.dataset.id!==id);
+      const at=rows.findIndex(r=>{const rect=r.getBoundingClientRect();return e.clientY<rect.top+rect.height/2;});
+      const ids=rows.map(r=>r.dataset.id);ids.splice(at<0?ids.length:at,0,id);
+      ids.forEach((key,i)=>{const x=E.tasks[key];x.manual=true;x.order=i;setPriority(key,p==='W'?'P3':p);});
+      save();renderTasks();
     });
   });
   const dt=document.getElementById('et-done-toggle');if(dt)dt.onclick=()=>{taskDoneOpen=!taskDoneOpen;renderTasks();};
@@ -4436,9 +4459,9 @@ function openTaskSheet(id){
   stepsOf(t);
   const old=document.getElementById('tsheet');if(old)old.remove();
   const el=document.createElement('div');el.id='tsheet';el.className='ts-back';
-  const tiers=[['P1','Most important','var(--accent,#ff7a47)'],['P2','Next up','#ffb02e'],['P3','Someday','rgba(255,255,255,.35)']];
+  const tiers=[['W','Waiting','#c4a4ff'],['P1','Today','var(--accent,#ff7a47)'],['P2','Next up','#ffb02e'],['P3','Someday','rgba(255,255,255,.35)']];
   const draw=()=>{
-    const p=taskPriority(t);
+    const p=t.waiting?'W':taskPriority(t);
     el.innerHTML=`<div class="ts">
       <div class="ts-top"><input class="ts-name" id="ts-name" value="${esc(t.name)}" placeholder="Task"><button class="ts-x" id="ts-close" title="Close">✕</button></div>
       <div class="ts-tiers">${tiers.map(([k,l,c])=>`<button class="ts-tier ${p===k?'on':''}" data-tp="${k}" style="--c:${c}"><i></i>${l}</button>`).join('')}</div>
@@ -4447,7 +4470,7 @@ function openTaskSheet(id){
           <button class="ts-sbox" data-stog="${st.id}">${st.done?'✓':''}</button>
           <input class="ts-sin" data-sin="${st.id}" value="${esc(st.text)}">
           <button class="ts-sdel" data-sdel="${st.id}" title="Remove">✕</button></div>`).join('')}
-        <div class="ts-step add"><span class="ts-plus">+</span><input class="ts-sin" id="ts-addstep" placeholder="${t.steps.length?'Add another step':'Add a step, something you can do in 20 minutes'}"></div>
+        <div class="ts-step add"><span class="ts-plus">+</span><input class="ts-sin" id="ts-addstep" placeholder="${t.steps.length?'Add another step':'Add a step'}"></div>
       </div>
       <div class="ts-foot">
         <button class="ts-btn" id="ts-when">${t.when?'⏱ '+new Date(t.when).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'})+' · change':'⏱ Put it on the calendar'}</button>
@@ -4457,7 +4480,7 @@ function openTaskSheet(id){
       </div>
     </div>`;
     const nm=el.querySelector('#ts-name');nm.oninput=()=>{const v=nm.value.trim();if(v){t.name=v.slice(0,500);touchTask(id);save();}};
-    el.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{setPriority(id,b.dataset.tp);t.order=Date.now();save();draw();});
+    el.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{t.manual=true;t.waiting=b.dataset.tp==='W';setPriority(id,t.waiting?'P3':b.dataset.tp);t.order=Date.now();save();draw();});
     el.querySelectorAll('[data-sin]').forEach(i=>{i.oninput=()=>{const st=t.steps.find(x=>x.id===i.dataset.sin);if(st){st.text=i.value.slice(0,200);save();}};i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el.querySelector('#ts-addstep').focus();}};});
     el.querySelectorAll('[data-stog]').forEach(b=>b.onclick=()=>{const st=t.steps.find(x=>x.id===b.dataset.stog);if(st){st.done=!st.done;save();draw();}});
     el.querySelectorAll('[data-sdel]').forEach(b=>b.onclick=()=>{t.steps=t.steps.filter(x=>x.id!==b.dataset.sdel);save();draw();});
@@ -6743,7 +6766,7 @@ function parseCapture(text){
   let t=' '+text.trim(),out={name:'',mins:null,dayOff:0,area:null,priority:null};
   const tm=/\s(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i.exec(t);
   if(tm){let h=+tm[1]%12;if(tm[3].toLowerCase()==='pm')h+=12;out.mins=h*60+(+tm[2]||0);t=t.slice(0,tm.index)+' '+t.slice(tm.index+tm[0].length);}
-  if(/\s(tomorrow|tmrw|tmr)\b/i.test(t)){out.dayOff=1;t=t.replace(/\s(tomorrow|tmrw|tmr)\b/i,' ');}
+  if(tm&&/\s(tomorrow|tmrw|tmr)\b/i.test(t)){out.dayOff=1;t=t.replace(/\s(tomorrow|tmrw|tmr)\b/i,' ');}
   const ar=/\s[@#]([a-z]+)\b/i.exec(t);
   if(ar){const E=execData();const p=E.projects.find(x=>(x.name||'').toLowerCase().startsWith(ar[1].toLowerCase()));if(p){out.area=p.id;t=t.slice(0,ar.index)+' '+t.slice(ar.index+ar[0].length);}}
   const pm=/(?:^|\s)(p[123])\b/i.exec(t);
@@ -6848,8 +6871,8 @@ function wireTimeline(){
   main.querySelectorAll('[data-clock]').forEach(b=>b.onclick=e=>{e.stopPropagation();const t=execData().tasks[b.dataset.clock];if(t&&t.when){unscheduleTask(t.id);return;}openTimePick(b.dataset.clock,b);});
   if(!window.__tpEsc){window.__tpEsc=true;document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTimePick();});}
   clearInterval(_tlTimer);
-  _tlTimer=setInterval(async()=>{if(currentView!=='tasks'){clearInterval(_tlTimer);return;}const d=await lifeData('today',true);if(currentView==='tasks'&&d&&!d.needsUnlock){const el=document.getElementById('tl-wrap');if(el){el.innerHTML=timelineHTML();wireTimeline();}}},60e3);
-  if(!_life.today)lifeData('today').then(()=>{if(currentView!=='tasks'||!_life.today)return;const el=document.getElementById('tl-wrap');if(el){el.innerHTML=timelineHTML();wireTimeline();}});
+  _tlTimer=setInterval(async()=>{if(currentView!=='tasks'){clearInterval(_tlTimer);return;}const d=await lifeData('today',true);if(currentView==='tasks'&&d&&!d.needsUnlock){if(!document.querySelector('#tsheet,#tk-add:focus,.dragging')&&!document.getElementById('tk-add')?.value&&!tlPick)return renderTasks();const el=document.getElementById('tl-wrap');if(el){el.innerHTML=timelineHTML();wireTimeline();}}},60e3);
+  if(!_life.today)lifeData('today').then(()=>{if(currentView!=='tasks'||!_life.today)return;if(!document.querySelector('#tsheet,#tk-add:focus'))return renderTasks();const el=document.getElementById('tl-wrap');if(el){el.innerHTML=timelineHTML();wireTimeline();}});
 }
 
 
@@ -7036,6 +7059,9 @@ async function drainInbox(opts){
         if(typeof st.project==='string'){const pj=st.project.trim();setTaskOutcome(t.id,!pj||/^none$/i.test(pj)?null:findOrMakeOutcome(pj,t.projectId).id);}
         if(st.next_action===true&&t.outcomeId)setNextAction(t.id);
         if(typeof st.today==='boolean')t.today=st.today;
+        if(typeof st.waiting==='boolean')t.waiting=st.waiting;
+        if(typeof st.duplicateOf==='string'&&st.duplicateOf!==t.id)t.duplicateOf=st.duplicateOf;
+        if(Number.isFinite(st.order))t.order=st.order;
         const pr=priorityUpdate(st);
         if(pr)setPriority(t.id,pr);
         if(st.status==='completed'&&t.status!=='completed')completeTask(t.id);
@@ -7138,7 +7164,35 @@ async function drainInbox(opts){
   }catch(e){console.warn('inbox drain',e);}
   finally{_draining=false;}
 }
+// Apply newer task changes from another unlocked device without writing a stale snapshot back.
+async function watchTasks(){
+  if(window.stopTaskWatch||!cryptoKey)return;
+  const db=await fbInit();
+  const watchStarted=Date.now();
+  let seq=0;
+  window.stopTaskWatch=db.collection(OS_DOC.collection).doc(OS_DOC.doc).onSnapshot(async snap=>{
+    const n=++seq;
+    if(!snap.exists||snap.metadata.hasPendingWrites||snap.metadata.fromCache)return;
+    try{
+      const encrypted=snap.data()[OS_DOC.field];
+      if(!cryptoKey||!String(encrypted).startsWith(ENC))return;
+      const remote=JSON.parse(await decStr(encrypted)).exec;
+      if(!remote?.tasks||n!==seq||!S)return;
+      const local=execData();
+      let changed=false;
+      for(const t of Object.values(remote.tasks)){
+        const old=local.tasks[t.id];
+        if(t.outcomeId&&!outcomeById(t.outcomeId))continue;
+        if((!old&&t.ts>watchStarted)||(old&&(t.touchedAt||t.ts)>(old.touchedAt||old.ts))){
+          local.tasks[t.id]=t;changed=true;
+        }
+      }
+      if(changed&&currentView==='tasks'&&!document.querySelector('#tsheet,#tk-add:focus'))renderTasks();
+    }catch(e){console.warn('Could not refresh task list',e);}
+  },()=>setSyncStatus('error'));
+}
 function finishBoot(){
+  watchTasks().catch(()=>setSyncStatus('error'));
   ensureInboxKey().then(drainInbox);
   setTimeout(pushMirror,4000);
   if(!window.__inboxTimer){

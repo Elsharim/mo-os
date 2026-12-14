@@ -20,7 +20,7 @@ export async function storeMirror(obj) {
     projects: (Array.isArray(obj.projects) ? obj.projects : []).slice(0, 50).map((p) => ({ id: String(p.id || ''), name: String(p.name || '').slice(0, 80) })),
     outcomes: (Array.isArray(obj.outcomes) ? obj.outcomes : []).slice(0, 80).map((o) => ({ id: String(o.id || ''), name: String(o.name || '').slice(0, 120), areaId: o.areaId ? String(o.areaId) : null, nextId: o.nextId ? String(o.nextId) : null, ask: !!o.ask, done: !!o.done, ts: Number(o.ts) || 0, ...(o.pending ? { pending: true } : {}) })),
     tasks: (Array.isArray(obj.tasks) ? obj.tasks : []).slice(0, 600).map((t) => ({
-      id: String(t.id || ''), name: String(t.name || '').slice(0, 500), step: t.step ? String(t.step).slice(0, 200) : null, steps: Array.isArray(t.steps) ? t.steps.slice(0, 20).map((x) => String(x).slice(0, 200)) : (t.step ? [String(t.step).slice(0, 200)] : []), projectId: t.projectId ? String(t.projectId) : null, outcomeId: t.outcomeId ? String(t.outcomeId) : null, today: !!t.today, pri: priOf(t.pri) || null, status: String(t.status || 'inbox'), when: t.when || null, ts: Number(t.ts) || 0, completedAt: Number(t.completedAt) || null, ...(t.pending ? { pending: true } : {})
+      manual:!!t.manual,waiting:!!t.waiting,order:Number.isFinite(t.order)?t.order:null,duplicateOf:String(t.duplicateOf||'').slice(0,100),id: String(t.id || ''), name: String(t.name || '').slice(0, 500), step: t.step ? String(t.step).slice(0, 200) : null, steps: Array.isArray(t.steps) ? t.steps.slice(0, 20).map((x) => String(x).slice(0, 200)) : (t.step ? [String(t.step).slice(0, 200)] : []), projectId: t.projectId ? String(t.projectId) : null, outcomeId: t.outcomeId ? String(t.outcomeId) : null, today: !!t.today, pri: priOf(t.pri) || null, status: String(t.status || 'inbox'), when: t.when || null, ts: Number(t.ts) || 0, completedAt: Number(t.completedAt) || null, ...(t.pending ? { pending: true } : {})
     })),
     journal: (Array.isArray(obj.journal) ? obj.journal : []).slice(0, 120).map((j) => ({ key: String(j.key || '').slice(0, 20), title: String(j.title || '').slice(0, 200), text: String(j.text || '').slice(0, 6000), ts: Number(j.ts) || 0, done: !!j.done, ...(j.pending ? { pending: true } : {}) })),
     disciplines: (Array.isArray(obj.disciplines) ? obj.disciplines : []).slice(0, 60).map((d) => ({ id: String(d.id || ''), label: String(d.label || '').slice(0, 80), weight: Number(d.weight) || 0 })),
@@ -78,9 +78,9 @@ export function tasksOf(M, { all = false } = {}) {
   const nexts = new Set(Object.values(outc).map((o) => (nextActionOf(M, o) || {}).id).filter(Boolean));
   const rank = (t) => t.pri || 4;
   return (M.tasks || [])
-    .filter((t) => all || t.status !== 'completed')
+    .filter((t) => all || (!t.duplicateOf && t.status !== 'completed'))
     .sort((a, b) => ((a.status === 'completed') - (b.status === 'completed')) || (rank(a) - rank(b)) || (b.ts - a.ts))
-    .map((t) => ({ id: t.id, name: t.name, step: t.step || null, steps: t.steps || (t.step ? [t.step] : []), area: t.projectId ? proj[t.projectId] || null : null, project: outc[t.outcomeId] ? outc[t.outcomeId].name : null, next_action: nexts.has(t.id), priority: t.pri ? 'P' + t.pri : null, status: t.status, when: t.when, created: iso(t.ts), completed: iso(t.completedAt), ...(t.pending ? { pending: true } : {}) }));
+    .map((t) => ({ id: t.id, ...(t.waiting?{waiting:true}:{}), ...(t.manual?{manual:true}:{}), ...(t.duplicateOf?{duplicateOf:t.duplicateOf}:{}), ...(Number.isFinite(t.order)?{order:t.order}:{}), name: t.name, step: t.step || null, steps: t.steps || (t.step ? [t.step] : []), area: t.projectId ? proj[t.projectId] || null : null, project: outc[t.outcomeId] ? outc[t.outcomeId].name : null, next_action: nexts.has(t.id), priority: t.pri ? 'P' + t.pri : null, status: t.status, when: t.when, created: iso(t.ts), completed: iso(t.completedAt), ...(t.pending ? { pending: true } : {}) }));
 }
 export function journalOf(M, { from, to, limit = 30 } = {}) {
   return (M.journal || []).filter((j) => (!from || j.key.slice(0, 10) >= from) && (!to || j.key.slice(0, 10) <= to)).sort((a, b) => b.key.localeCompare(a.key)).slice(0, limit)
@@ -125,7 +125,7 @@ export function splitProject(text) {
 }
 const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 function findOpen(M, q, id) {
-  const open = (M.tasks || []).filter((t) => t.status !== 'completed');
+  const open = (M.tasks || []).filter((t) => !t.duplicateOf && t.status !== 'completed');
   if (id) { const t = open.find((x) => x.id === id); if (t) return t; }
   q = norm(q); if (!q) return null;
   let hit = open.find((t) => norm(t.name) === q) || open.find((t) => norm(t.name).includes(q) || q.includes(norm(t.name)));
@@ -190,6 +190,9 @@ export async function applyToMirror(items, localDay) {
       if (typeof st.project === 'string') setOutcome(t, st.project.trim());
       if (st.next_action === true && t.outcomeId) { const o = M.outcomes.find((x) => x.id === t.outcomeId); if (o) { o.nextId = t.id; o.ask = false; } }
       if (typeof st.today === 'boolean') t.today = st.today;
+      if(typeof st.waiting==='boolean')t.waiting=st.waiting;
+      if(typeof st.duplicateOf==='string'&&st.duplicateOf!==t.id)t.duplicateOf=st.duplicateOf;
+      if(Number.isFinite(st.order))t.order=st.order;
       if (st.priority !== undefined) t.pri = priOf(st.priority) || null;
       if (st.status === 'completed' && t.status !== 'completed') done(t);
       if (st.status === 'open' && t.status === 'completed') { t.status = 'inbox'; t.completedAt = null; }
