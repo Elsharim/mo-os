@@ -2622,10 +2622,24 @@
   .mn-cat span:last-child{color:var(--muted);font-family:var(--mono);font-size:12px}
   .mn-empty{padding:28px 24px;text-align:center;color:var(--muted);font-size:14px;line-height:1.6}
 
+  #mn{--accent:#39ff9b;--good:#39ff9b;--faint:#96aaa1;font-variant-numeric:tabular-nums}
+  #mn .card{background:#0b110f;border:1px solid #213129;box-shadow:none;color:#ecf6f1}
+  #mn .bd-big,#mn .mn-big,#mn .mn-report h3{font-family:"Helvetica Neue",system-ui,sans-serif;font-weight:300;letter-spacing:-.045em}
+  #mn .mn-big{color:#39ff9b}
+  #mn .mn-report{margin-bottom:16px;align-items:start}
+  #mn .mn-report h3{margin:18px 0;font-size:clamp(23px,2.3vw,32px)}
+  #mn .mn-report svg{margin:28px 0 18px}
+  .mn-kicker{text-transform:uppercase;letter-spacing:.06em;font-size:11px;color:#39ff9b}
+  .mn-marks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .mn-marks div{padding:10px 7px;background:#121e19;border-radius:12px;font-size:clamp(12px,1.2vw,19px);overflow-wrap:anywhere}
+  .mn-marks small{display:block;font-size:10px;color:#99aba2;margin-bottom:6px}
+  .mn-marks div:nth-child(2){color:#f5bf4d}
+  .mn-marks div:last-child{color:#39ff9b}
+  @media(max-width:760px){#mn .grid.g2{grid-template-columns:minmax(0,1fr)}}
   .mn-line,.mn-inputs{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0;flex-wrap:wrap;overflow-wrap:anywhere}
   .mn-inputs>*{max-width:100%;background:var(--surface,#222);color:var(--text);padding:10px;border:1px solid #8884;border-radius:10px}
   .mn-stack{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
-  .mn-plastic{background:linear-gradient(145deg,color-mix(in srgb,var(--ink) 12%,transparent),transparent 62%);min-width:0}
+  .mn-plastic{min-width:0}
   .mn-plastic hr{border:0;border-top:1px solid #8883;margin:22px 0}
   .mn-plastic .bd-big{margin:6px 0 18px}
   .mn-hero{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:16px;padding:26px 28px}
@@ -6947,6 +6961,33 @@ function mnParts(d){
   return {tx,est,bt,invested,owed,byInst,instSum,instOrder,gap,ok};
 }
 const monthName=m=>new Date(m+'-15T12:00').toLocaleDateString('en-US',{month:'short'});
+function mnVisual(d){
+  const history=(d.history||[]).filter(h=>Number.isFinite(h.net_worth_cad));
+  if(history.length<2)return '';
+  const values=history.map(h=>h.net_worth_cad),high=Math.max(...values),low=Math.min(...values),peak=values.indexOf(high);
+  const t0=Date.parse(history[0].date),duration=Date.parse(history.at(-1).date)-t0;
+  const points=history.map((h,i)=>[4+492*(Date.parse(h.date)-t0)/(duration||1),118-108*(values[i]-low)/(high-low||1)]);
+  const trace=points.map(pair=>pair.join(',')).join(' ');
+  const cats=(d.this_month?.top_spending||[]).filter(x=>x.cad>0).sort((a,b)=>b.cad-a.cad);
+  const total=d.this_month?.spent_cad;
+  return `<div class="grid g2 mn-report">
+    <div class="card"><div class="mn-kicker">Balance history · CAD</div>
+      <h3>Tracked total</h3>
+      <div class="mn-marks">${[['Start',0],['Peak',peak],['Latest',values.length-1]].map(([l,i])=>`<div><small>${l} · ${dateLbl(history[i].date)}</small>${cad(values[i])}</div>`).join('')}</div>
+      <svg viewBox="0 0 500 146" width="100%" role="img" aria-label="Recorded net worth from ${dateLbl(history[0].date)} through ${dateLbl(history.at(-1).date)}">
+        <defs><linearGradient id="mn-fill" x2="0" y2="1"><stop stop-color="#38ff9a" stop-opacity=".32"/><stop offset="1" stop-color="#38ff9a" stop-opacity="0"/></linearGradient></defs>
+        ${[12,48,84,120].map(y=>`<path d="M4 ${y}H496" stroke="#1a2a23"/>`).join('')}
+        <polygon points="4,144 ${trace} 496,144" fill="url(#mn-fill)"/>
+        <polyline points="${trace}" stroke="#39ff9b" stroke-width="2.6" fill="none" stroke-linejoin="round" style="filter:drop-shadow(0 0 4px #36ff9899)"/>
+        ${points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${i===peak||i===values.length-1?3:2}" fill="${i===peak?'#f5bf4d':'#39ff9b'}"><title>${dateLbl(history[i].date)} · ${cad(values[i])}</title></circle>`).join('')}
+      </svg><div class="bd-cap">Based on saved snapshots, including estimates.</div>
+    </div>
+    <div class="card"><div class="mn-kicker">${esc(d.this_month?.month)} · Month to date</div><h3>Where the money went</h3>
+      <div class="bd-big">${total==null?'No total yet':'C'+cad(total)}</div>
+      ${cats.map((c,i)=>`<div class="mn-line"><span>${esc(c.category)}</span><span>${cad(c.cad)} ${total>0?' · '+Math.round(100*c.cad/total)+'%':''}</span></div>
+        <div style="height:10px;border-radius:4px;background:${i?'#36ec90':'#f5bf4d'};opacity:${Math.max(.42,1-i*.08)};width:${100*c.cad/cats[0].cad}%"></div>`).join('')||'<p class="bd-cap">Waiting for category totals.</p>'}
+    </div></div>`;
+}
 function mnOverview(d){
   const {tx,est,bt,invested,owed,byInst,instSum,instOrder,gap,ok}=mnParts(d);
   const assets=[['cash',bt.cash||0],['savings',bt.savings||0],['investment',bt.investment||0],['crypto',bt.crypto||0],['tax',bt.tax||0]].filter(([,v])=>v>0);
@@ -6963,6 +7004,7 @@ function mnOverview(d){
         ${owed?`<div><span>Owed</span><b style="color:#f87171">-${cad(owed)}</b></div>`:''}
       </div>
     </div>`:`<div class="card" style="margin-bottom:16px"><div class="mn-empty">No balances yet. Tell Grok <b>"log my balances"</b>.</div></div>`}
+    ${mnVisual(d)}
     <div class="bd-stats" style="grid-template-columns:repeat(3,1fr)">
       ${stat('Earned this year',cad(tx.ytd_income_cad)+'<small>CAD</small>',(tx.payouts_count||0)+' payouts')}
       ${stat('Last payout',last?cad(last.cad):'·',last?dateLbl(last.date):'None logged')}
@@ -7020,7 +7062,7 @@ function mnCards(d){
     const b=a.statement||{},fmt=v=>moneyFmt(v,a.currency), series=a.trend||[];
     const vs=series.map(x=>x[1]),lo=Math.min(...vs),hi=Math.max(...vs);
     const points=vs.map((v,j)=>[j*300/Math.max(1,vs.length-1),54-48*(v-lo)/(hi-lo||1)].join(',')).join(' ');
-    return `<article class="card mn-plastic" style="--ink:${i%2?'#a9a1ff':'#ff996c'}">
+    return `<article class="card mn-plastic" style="--ink:${i%2?'#26bd7c':'#39ff9b'}">
       <h3>${esc(a.name)} <span class="h3sub">${esc(a.institution)}</span></h3>
       <div class="bd-cap">Balance · ${mnSource(a)}</div><div class="bd-big">${fmt(a.balance)}</div>
       ${vs.length>1?`<svg viewBox="0 0 300 60" preserveAspectRatio="none" width="100%" height="68" role="img" aria-label="Recorded balances"><polyline points="${points}" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
