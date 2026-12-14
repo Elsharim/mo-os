@@ -6994,6 +6994,7 @@ function mnOverview(d){
   const tot=assets.reduce((a,[,v])=>a+v,0)||1;
   const last=(tx.payouts||[]).slice(-1)[0];
   return `
+    <button class="btn" data-mntab="bank" style="margin-bottom:10px;white-space:normal;height:auto">Bank sync · ${esc(d.bank_feed?.status||'off')} · ${d.bank_feed?.accounts?.length||0} linked →</button>
     ${d.as_of?`<button class="btn" style="margin-bottom:14px;white-space:normal;height:auto" data-mntab="accounts">Snapshot · ${esc(d.as_of)} &nbsp; / &nbsp; ${d.accounts.filter(a=>/estimate|unverified|days old/.test(mnSource(a))).length} of ${d.accounts.length} balances need checking →</button><div class="card mn-hero">
       <div><div class="bd-cap">Recorded net worth · CAD</div><div class="mn-big">${cad(d.net_worth_cad)}</div>
         <div class="mn-delta ${d.change_30d_cad>=0?'up':'down'}">${d.change_30d_cad!=null?(d.change_30d_cad>=0?'▲ +':'▼ ')+cad(d.change_30d_cad)+' in the last 30 days':'As of '+dateLbl(d.as_of)}</div></div>
@@ -7075,16 +7076,17 @@ function mnCards(d){
   }).join('')+'</div>';
 }
 function mnSubs(d){
-  const all=d.subscriptions||[], active=all.filter(u=>u.status==='active'), review=all.filter(u=>u.status==='review');
+  const all=[...(d.subscriptions||[]),...(d.insights?.review||[])], active=all.filter(u=>u.status==='active'), review=all.filter(u=>u.status==='review');
   const yearly=u=>u.amount*({monthly:12,weekly:52,annual:1,quarterly:4}[u.cadence]);
   const totals=[...new Set(active.map(u=>u.currency))].map(c=>{
     const list=active.filter(u=>u.currency===c),sum=list.reduce((t,u)=>t+yearly(u),0);
     return `<div class="card"><div class="bd-cap">Monthly equivalent · ${list.length} confirmed</div><div class="bd-big">${moneyFmt(sum/12,c)}</div><div class="bd-cap">${moneyFmt(sum,c)} per year</div>
     ${list.sort((a,b)=>yearly(b)-yearly(a)).map(u=>`<div class="mn-line"><b>${esc(u.merchant)}</b>${moneyFmt(u.amount,c)} / ${esc(u.cadence)}</div><div class="mn-bar"><b style="width:${yearly(u)*100/sum}%;background:var(--accent)"></b></div><div class="bd-cap">${esc(u.account)} · Paid ${esc(u.last_paid)} · ${u.next_due?'Renewal '+esc(u.next_due):'Renewal unknown'}</div>`).join('')}</div>`;
   }).join('');
-  return `<div class="mn-stack">${totals||'<div class="card"><h3>No confirmed subscriptions yet</h3>Check a posted transaction export below or have the assistant log verified renewals.</div>'}
+  return `<div class="mn-stack">${totals||'<div class="card"><h3>No confirmed subscriptions yet</h3>Recurring charges from linked accounts appear below for review.</div>'}
+    ${d.insights?.upcoming?.length?`<div class="card"><h3>Next 30 days · dated renewals</h3>${d.insights.upcoming.map(u=>`<div class="mn-line"><div><b>${esc(u.merchant)}</b><div class="bd-cap">${esc(u.next_due)} · ${esc(u.account)}</div></div><b>${moneyFmt(u.amount,u.currency)}</b></div>`).join('')}</div>`:''}
     ${review.length?`<div class="card"><h3>Review · excluded from totals</h3>${review.map(u=>mnPick(u,all.indexOf(u))).join('')}</div>`:''}
-    <div class="card"><h3>Find repeat charges</h3><p class="bd-cap">Choose one account’s posted CSV with at least two billing cycles. Only selected items are saved. This does not update balances.</p>
+    <div class="card"><h3>Optional CSV check</h3><p class="bd-cap">Choose one account’s posted CSV with at least two billing cycles. Only selected items are saved. This does not update balances.</p>
     <div class="mn-inputs"><select aria-label="Account" id="mn-ac">${d.accounts.map((a,i)=>`<option value="${i}">${esc(a.name)} · ${esc(a.currency)}</option>`).join('')}</select>
     <select aria-label="Date format" id="mn-date"><option value="MDY">MM/DD/YYYY or ISO</option><option value="DMY">DD/MM/YYYY or ISO</option></select>
     <select aria-label="Charge sign" id="mn-sign"><option value="-">Negative charges</option><option value="+">Positive charges</option></select>
@@ -7095,7 +7097,7 @@ function mnPick(u,i){
   return `<div class="mn-line"><div><b>${esc(u.merchant)}</b><div class="bd-cap">${esc(u.account)} · ${moneyFmt(u.amount,u.currency)} · ${esc(u.cadence)} · ${esc(u.last_paid)}</div></div><button class="btn" data-confirm="${i}">Track</button></div>`;
 }
 function mnBind(el,d){
-  const find=id=>el.querySelector('#mn-'+id), all=d.subscriptions||[];
+  const find=id=>el.querySelector('#mn-'+id), all=[...(d.subscriptions||[]),...(d.insights?.review||[])];
   let preview=[];
   if(!find('scan'))return;
   for(const id of ['ac','date','sign','file'])find(id).onchange=()=>{preview=[];find('preview').innerHTML='';};
@@ -7133,20 +7135,24 @@ window.addEventListener('hashchange',()=>{
 });
 function mnBank(d){
   const b=d.bank_feed||{status:'off'};
-  const intro=`<h3>Bank connection</h3><p class="bd-cap">Read-only · Daily refresh · CAD accounts</p>`;
-  const setup=`<p>Connect through <a href="https://bridge.simplefin.org/simplefin/create" target="_blank" rel="noreferrer" style="color:var(--accent)">SimpleFIN Bridge ↗</a>. Choose only the accounts you want to share. Check the fee and MX permissions before you agree.</p>
+  const intro=`<h3>Bank connection</h3><p class="bd-cap">Read-only · Daily before the morning brief · CAD, USD, EUR &amp; GBP</p>`;
+  const setup=`<p>Start with TD Canada Trust and Royal Bank of Canada. Check for the RBC card separately if it’s missing. Connect through <a href="https://beta-bridge.simplefin.org/auth/login" target="_blank" rel="noreferrer" style="color:var(--accent)">SimpleFIN Bridge ↗</a>. Choose only the accounts you want to share. Check the fee and MX permissions before you agree.</p>
     <p class="bd-cap">Use a one-time setup token here. Never enter bank passwords or codes. Mo OS stores the connection encrypted. Selected balances and recent posted transactions will be available to assistants with Money access.</p>
     <div class="mn-inputs"><input id="bank-token" type="password" autocomplete="off" placeholder="SimpleFIN setup token" aria-label="SimpleFIN setup token"><button class="btn" data-bank="connect">Preview accounts</button></div>`;
-  const status={connected:'Connected',partial:'Some data may be missing. Check SimpleFIN.',reconnect:'Access revoked. Reconnect in SimpleFIN.',unavailable:'Refresh failed. Showing saved records.',mapping:'Choose the matching accounts below.'};
+  const status={stale:'Last sync is overdue. Check the saved dates.',connected:'Connected',partial:'Some data may be missing. Check SimpleFIN.',reconnect:'Access revoked. Reconnect in SimpleFIN.',unavailable:'Refresh failed. Showing saved records.',mapping:'Choose the matching accounts below.'};
   return `<div class="mn-stack"><div class="card">${intro}${b.status==='off'?setup:`
     <p>${esc(status[b.status]||'Check connection')}</p>
     <div class="bd-cap">${b.checked?'Last response · '+esc(new Date(b.checked).toLocaleString()):'Waiting for first import'}</div>
     <div class="mn-inputs"><button class="btn" data-bank="${b.status==='mapping'?'preview':'sync'}">${b.status==='mapping'?'Show accounts':'Refresh · hourly limit'}</button>
     <button class="btn" data-bank="disconnect">Disconnect</button></div>`}
     <div id="bank-map"></div><div role="status" id="bank-info"></div></div>
+    ${d.insights?.coverage?.length?`<div class="card"><h3>Where balances came from</h3>
+    ${d.insights.coverage.map(a=>`<div class="mn-line"><div style="min-width:0;overflow-wrap:anywhere"><b>${esc(a.account)} · ${esc(a.currency)}</b><div class="bd-cap">${esc(a.as_of||'No date')} · ${a.linked?'SimpleFIN':esc(a.source||'unknown')}</div></div><b style="color:${a.reason==='recent'?'#39ff9b':'#f4c153'}">${esc(a.reason)}</b></div>`).join('')}</div>`:''}
+    ${(d.insights?.linked_activity||[]).map(x=>`<div class="card"><h3>Linked accounts · ${esc(d.insights.month)}</h3><div class="bd-big">${moneyFmt(x.posted_debits,x.currency)}</div><div class="bd-cap">Posted debits only · ${x.excluded_transfers} known transfers excluded · credits ${moneyFmt(x.credits,x.currency)} shown separately. Partial coverage.</div></div>`).join('')}
+    ${d.insights?.flags?.length?`<div class="card"><h3>Worth checking</h3>${d.insights.flags.map(f=>`<div class="mn-line"><div style="min-width:0;overflow-wrap:anywhere">${esc(f.merchant)}<div class="bd-cap">${esc(f.reason)} · ${esc(f.date)} · ${esc(f.account)}</div></div><b>${moneyFmt(f.amount,f.currency)}</b></div>`).join('')}</div>`:''}
     ${(b.accounts||[]).map(a=>`<div class="card"><h3>${esc(a.account)} · ${a.count} posted</h3>
-    <div class="bd-cap">${a.gap?'Check feed · ':''}Up to 60 days · ${b.limited?'Latest 600 across accounts · ':''}CAD</div>
-    ${a.transactions.map(t=>`<div class="mn-line"><div>${esc(t.description)}<div class="bd-cap">${esc(t.date)}</div></div><b>${moneyFmt(t.amount,'CAD')}</b></div>`).join('')}</div>`).join('')}</div>`;
+    <div class="bd-cap">${a.gap?'Check feed · ':''}Up to 400 days saved · ${b.limited?'History truncated · ':''}${esc(a.currency)}</div>
+    ${a.transactions.map(t=>`<div class="mn-line"><div>${esc(t.description)}<div class="bd-cap">${esc(t.date)}</div></div><b>${moneyFmt(t.amount,a.currency)}</b></div>`).join('')}</div>`).join('')}</div>`;
 }
 function bindBank(el){
   let options=[],targets=[];
@@ -7178,9 +7184,9 @@ function bindBank(el){
       delete _life.money;
       if(result.options){
         options=result.options;targets=result.targets;
-        map.innerHTML=options.map((o,i)=>`<label class="mn-inputs"><span>${esc(o.label)} · ${moneyFmt(o.balance,'CAD')} · ${esc(o.date)}</span><select id="link-${i}"><option value="">Skip</option>${targets.map((t,j)=>`<option value="${j}">${esc(t.name)} · ${esc(t.type)}</option>`).join('')}</select></label>`).join('')+
+        map.innerHTML=options.map((o,i)=>`<label class="mn-inputs"><span>${esc(o.label)} · ${moneyFmt(o.balance,o.currency)} · ${esc(o.date)}</span><select id="link-${i}"><option value="">Skip</option>${targets.map((t,j)=>`<option value="${j}" ${t.currency!==o.currency?'disabled':''}>${esc(t.name)} · ${esc(t.type)} · ${esc(t.currency)}</option>`).join('')}</select></label>`).join('')+
         '<p class="bd-cap">Match each account once. For credit cards only, a negative preview means debt. Skip cards with a credit balance until verified.</p><button class="btn" data-bank="map">Save matches and start daily sync</button><button class="btn" data-bank="disconnect">Disconnect</button>';
-        info.textContent=options.length?'':'No eligible CAD balances. Check your institution connection in SimpleFIN.';
+        info.textContent=options.length?'':'No eligible balances. Check your institution connection in SimpleFIN.';
       }else if(currentView==='money')renderMoney();
     }catch{
       delete _life.money;

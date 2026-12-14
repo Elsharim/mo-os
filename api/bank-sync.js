@@ -11,7 +11,7 @@ export default async function handler(req,res){
   }
   try{
     const {status}=await bankAction('sync');
-    return res.status(200).json({status});
+    return res.status(status==='connected'?200:503).json({status});
   }catch{
     return res.status(503).json({error:'Sync unavailable'});
   }

@@ -1,6 +1,6 @@
 {
   "crons": [
-    {"path": "/api/bank-sync", "schedule": "17 13 * * *"},
+    {"path": "/api/bank-sync", "schedule": "5 7 * * *"},
     {
       "path": "/api/backup",
       "schedule": "0 9 * * *"

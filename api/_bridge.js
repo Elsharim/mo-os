@@ -34,8 +34,8 @@ const validTime=t=>Number.isSafeInteger(t)&&t>0&&t<=Math.floor(Date.now()/1000);
 const numeric=v=>/^-?\d+(\.\d+)?$/.test(String(v))&&Number.isFinite(Number(v));
 export const latestRows=s=>s.days[Object.keys(s.days).sort().at(-1)]?.accounts||[];
 export function preview(data){
-  return data.accounts.filter(a=>a.id&&numeric(a.balance)&&validTime(a['balance-date'])&&a.currency==='CAD').map(a=>({
-    id:digest(String(a.id)),label:clean(a.org?.name)+' · '+clean(a.name),balance:Number(a.balance),date:local(a['balance-date'])
+  return data.accounts.filter(a=>a.id&&numeric(a.balance)&&validTime(a['balance-date'])&&['CAD','USD','EUR','GBP'].includes(a.currency)).map(a=>({
+    id:digest(String(a.id)),currency:a.currency,label:clean(a.org?.name)+' · '+clean(a.name),balance:Number(a.balance),date:local(a['balance-date'])
   }));
 }
 export function mapRows(mappings,accounts,options){
@@ -43,14 +43,14 @@ export function mapRows(mappings,accounts,options){
   const used=new Set();
   return mappings.map(({id,target,invert})=>{
     const row=accounts.find(x=>identity(x)===target);
-    if(!row||row.currency!=='CAD'||!options.some(o=>o.id===id)||used.has(id)||used.has(target)||typeof invert!=='boolean'||(invert&&row.type!=='credit'))throw Error('Check mapping');
+    if(!row||!options.some(o=>o.id===id&&o.currency===row.currency)||used.has(id)||used.has(target)||typeof invert!=='boolean'||(invert&&row.type!=='credit'))throw Error('Check mapping');
     used.add(id);used.add(target);
     return {id,target,invert};
   });
 }
-export function ingest(s,data){
+export function ingest(s,data,rates={CAD:1}){
   const bank=s.bank, options=preview(data),now=Date.now(),previous=latestRows(s);
-  const tx=new Map((bank.posted||[]).filter(x=>x.posted*1000>now-60*86400000).map(x=>[x.key,x]));
+  const tx=new Map((bank.posted||[]).filter(x=>x.posted*1000>now-400*86400000).map(x=>[x.key,x]));
   const updates=[];
   bank.gaps=[];
   bank.warning=!!(data.errors?.length||data['errors-v2']?.length);
@@ -58,19 +58,21 @@ export function ingest(s,data){
     const a=data.accounts.find(a=>digest(String(a.id))===m.id);
     const old=previous.find(b=>identity(b)===m.target);
     const opt=options.find(o=>o.id===m.id);
-    if(!a||!old||!opt||!Array.isArray(a.transactions)){
+    if(!a||!old||!opt||opt.currency!==old.currency||!Array.isArray(a.transactions)){
       bank.gaps.push(m.target);continue;
     }
     const balance=opt.balance*(m.invert?-1:1);
-    if((opt.date<old.balance_date&&old.source!=='estimate')||(old.type==='credit'&&balance<0)){
+    const rate=old.currency==='CAD'?1:rates[old.currency];
+    if(Date.parse(todayLA())-Date.parse(opt.date)>86400000)bank.gaps.push(m.target);
+    if(!Number.isFinite(rate)||rate<=0||(opt.date<old.balance_date&&old.source!=='estimate')||(old.type==='credit'&&balance<0)){
       bank.gaps.push(m.target);
     }else{
-      updates.push({...old,balance,cad:balance,source:'feed',balance_date:opt.date});
+      updates.push({...old,balance,cad:Math.round(balance*rate*100)/100,source:'feed',balance_date:opt.date});
     }
     for(const t of a.transactions){
       if(!t.id){bank.warning=true;continue;}
       const key=digest(JSON.stringify([m.id,t.id]));
-      if(t.pending||!validTime(t.posted)||!numeric(t.amount)||t.posted*1000<now-60*86400000)continue;
+      if(t.pending||!validTime(t.posted)||!numeric(t.amount)||t.posted*1000<now-400*86400000)continue;
       tx.set(key,{key,target:m.target,posted:t.posted,amount:Number(t.amount),description:clean(t.description)});
     }
   }
@@ -81,18 +83,28 @@ export function ingest(s,data){
     s.days[date]={accounts:rows,net_worth_cad:Math.round(net*100)/100,updated:new Date().toISOString()};
     for(const k of Object.keys(s.days).sort().slice(0,-400))delete s.days[k];
   }
-  bank.posted=[...tx.values()].sort((a,b)=>b.posted-a.posted).slice(0,600);
-  bank.limited=tx.size>600;
+  // Reserve capacity for the rest of the encrypted document. Keep the newest first.
+  bank.posted=[];
+  let budget=Math.min(450000,720000-Buffer.byteLength(JSON.stringify(s)));
+  for(const t of [...tx.values()].sort((a,b)=>b.posted-a.posted)){
+    budget-=Buffer.byteLength(JSON.stringify(t))+1;
+    if(budget<0)break;
+    bank.posted.push(t);
+  }
+  bank.limited=tx.size>bank.posted.length;
+  if(bank.limited)bank.warning=true;
+  bank.gaps=[...new Set(bank.gaps)];
   bank.checked=new Date().toISOString();
   bank.status=bank.gaps.length||bank.warning?'partial':'connected';
 }
 export function summary(s,full=false){
   const b=s.bank;
   if(!b)return {status:'off'};
-  return {status:b.status,checked:b.checked,limited:b.limited,accounts:(b.links||[]).map(m=>{
+  const stale=b.status==='connected'&&(!b.checked||Date.now()-Date.parse(b.checked)>36*36e5);
+  return {status:stale?'stale':b.status,checked:b.checked,limited:b.limited,accounts:(b.links||[]).map(m=>{
     const a=latestRows(s).find(x=>identity(x)===m.target);
     const rows=(b.posted||[]).filter(t=>t.target===m.target);
-    return {account:a?.name,currency:'CAD',balance_date:a?.balance_date,more:!full&&rows.length>20,gap:b.gaps?.includes(m.target)||!a,count:rows.length,
-      transactions:rows.slice(0,full?600:20).map(t=>({date:local(t.posted),description:t.description,amount:t.amount}))};
+    return {account:a?.name,currency:a?.currency,balance_date:a?.balance_date,more:!full&&rows.length>20,gap:b.gaps?.includes(m.target)||!a,count:rows.length,
+      transactions:rows.slice(0,full?rows.length:20).map(t=>({date:local(t.posted),description:t.description,amount:t.amount}))};
   })};
 }

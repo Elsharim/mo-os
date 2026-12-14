@@ -1,3 +1,4 @@
+import {insights} from './_insights.js';
 import {claimToken,fetchAccounts,preview,mapRows,latestRows,ingest,summary} from './_bridge.js';
 import {withEvidence, identity, mergeAccounts, upsertSubscriptions, todayLA, day} from './_ledger.js';
 const revisions = new WeakMap();
@@ -150,6 +151,7 @@ export async function moneySummary(days = 90, fullBank = false) {
     net_worth_cad: latest ? latest.net_worth_cad : null,
     change_30d_cad: latest && prevKey ? r2(latest.net_worth_cad - s.days[prevKey].net_worth_cad) : null,
     bank_feed:summary(s,fullBank),
+    insights:insights(s,latest?.accounts||[]),
     subscriptions: s.subscriptions || [],
     accounts: (latest?.accounts||[]).map(x=>({...x, source:x.source||'unknown',balance_date:x.balance_date||null,
       ...(x.type==='credit'?{trend:hist.flatMap(h=>{
@@ -166,7 +168,7 @@ export async function moneySummary(days = 90, fullBank = false) {
     tax_set_aside_cad: month.income ? r2(month.income * set.tax_rate) : null,
     tax_reserve_cad: byType.tax || 0,
     history: hist,
-    note: latest ? undefined : 'No money data yet. Grok logs balances from Plaid with log_money.'
+    note: latest ? undefined : 'No money data yet. Connect a read-only feed or verify an account observation.'
   };
 }
 
@@ -256,19 +258,24 @@ export async function bankAction(action,body={}){
   if(action==='preview'){
     if(b.links.length)throw Error('Already mapped');
     const options=preview(await fetchAccounts(b.access));
-    return {status:'mapping',options,targets:latestRows(s).filter(x=>x.currency==='CAD').map(x=>({target:identity(x),name:x.name,type:x.type}))};
+    return {status:'mapping',options,targets:latestRows(s).map(x=>({target:identity(x),name:x.name,type:x.type,currency:x.currency}))};
+  }
+  async function apply(data){
+    if(data.accounts.some(a=>a.currency!=='CAD'))await fxToCad(s);
+    const fresh=s.fx?.date===new Date().toISOString().slice(0,10);
+    ingest(s,data,fresh?s.fx.rates:{CAD:1});
   }
   if(action==='map'){
     if(b.links.length)throw Error('Already mapped');
     const data=await fetchAccounts(b.access);
     b.links=mapRows(body.links,latestRows(s),preview(data));
-    ingest(s,data);
+    await apply(data);
   }else if(action==='sync'){
     if(!b.links.length||Date.now()-Date.parse(b.attempt)<3600000)return summary(s);
     let data;
     try{data=await fetchAccounts(b.access);}
     catch(e){b.status=e.message==='reconnect'?'reconnect':'unavailable';}
-    if(data)ingest(s,data);
+    if(data)await apply(data);
   }else throw Error('Unknown operation');
   b.attempt=new Date().toISOString();
   await save(s);
