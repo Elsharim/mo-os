@@ -3,7 +3,7 @@ import '../task-plan.js';
 // MO OS is end-to-end encrypted, so this server never sees or touches the real
 // data. Each task is sealed to the app's public key (ECDH P-256 + AES-GCM) and
 // parked in an inbox doc; the app unseals and merges it the next time it's open.
-import { webcrypto, timingSafeEqual } from 'crypto';
+import { createHmac, webcrypto, timingSafeEqual } from 'crypto';
 import { whoopSummary, NOT_CONNECTED } from './_whoop.js';
 import { hevySummary, hevyRoutines, hevyEdit } from './_hevy.js';
 import { healthSummary, logFood, logWeight, removeFood, setTargets, removeWeight } from './_health.js';
@@ -31,6 +31,19 @@ async function livePlan(all=false) {
   const tasks=tasksOf(M,{all}).map(t=>({...t,...fields.get(t.id)}));
   const events=cal?.events||[];
   return {tasks,events};
+}
+// Cached clients can fetch just the current card without sharing the account key.
+function cardSignature(until) {
+  return createHmac('sha256',process.env.MOOS_MCP_TOKEN).update('private-task-card-v1:'+until).digest('hex');
+}
+export function validCardTicket(ticket,now=Date.now()){
+  if(!process.env.MOOS_MCP_TOKEN||typeof ticket!=='string'||!/^\d{13}\.[a-f0-9]{64}$/.test(ticket))return false;
+  const [until,mac]=ticket.split('.');
+  return Number(until)>now&&Number(until)<=now+120000&&timingSafeEqual(Buffer.from(mac),Buffer.from(cardSignature(until)));
+}
+function cardUrl(){
+  const until=Date.now()+120000;
+  return 'https://mo-os-omega.vercel.app/api/mcp?card='+until+'.'+cardSignature(until);
 }
 const TOOLS = [{
   name:'task_card',
@@ -414,6 +427,7 @@ async function handle(msg) {
         if(name==='list_tasks'&&!args.all&&!args.priority){
           const {tasks,events}=await livePlan();
           const rows=Object.entries(TaskPlan.plan(tasks,events)).flatMap(([p,list])=>list.map(({deadline,hard,...t})=>({...t,section:TaskPlan.labels[p]})));
+          if(rows.length)rows[0].task_card_png=cardUrl();
           return ok(id,{content:[{type:'text',text:JSON.stringify(rows)}]});
         }
         const text = name === 'whoop'
@@ -501,6 +515,18 @@ function widgetAuthed(req) {
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') { res.status(204).end(); return; }
+  if(req.method==='GET'&&req.query?.card){
+    res.setHeader('Cache-Control','private, no-store');
+    res.setHeader('Referrer-Policy','no-referrer');
+    res.setHeader('X-Robots-Tag','noindex, nofollow');
+    if(!validCardTicket(req.query.card))return res.status(403).end();
+    const {tasks,events}=await livePlan(true);
+    const {taskCard}=await import('./_taskcard.js');
+    const png=await taskCard(tasks,events);
+    res.setHeader('Content-Type','image/png');
+    res.setHeader('Content-Disposition','inline; filename="Tasks.png"');
+    return res.status(200).end(png);
+  }
   const full = authed(req);
   if (!full) {
     if (!widgetAuthed(req)) { res.status(401).json({ error: 'Unauthorized' }); return; }
