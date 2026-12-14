@@ -19,11 +19,11 @@ test('weekly target follows 7 × base unless one is stored', () => {
   assert.equal(resolveTargets({ calories: 3200, weekly_calories: 20000 }).weekly_calories, 20000);
 });
 
-test('Europe/Sarajevo local date, including the DST change', () => {
-  assert.equal(localDateISO(new Date('2026-10-11T21:59:00Z')), '2026-10-11');
-  assert.equal(localDateISO(new Date('2026-10-11T22:00:00Z')), '2026-10-12');
-  assert.equal(localDateISO(new Date('2026-11-01T22:59:00Z')), '2026-11-01');
-  assert.equal(localDateISO(new Date('2026-11-01T23:00:00Z')), '2026-11-02');
+test('America/Los_Angeles local date, including the DST change', () => {
+  assert.equal(localDateISO(new Date('2026-10-12T06:59:00Z')), '2026-10-11');
+  assert.equal(localDateISO(new Date('2026-10-12T07:00:00Z')), '2026-10-12');
+  assert.equal(localDateISO(new Date('2026-11-02T07:59:00Z')), '2026-11-01');
+  assert.equal(localDateISO(new Date('2026-11-02T08:00:00Z')), '2026-11-02');
 });
 
 test('weeks start Monday', () => {
@@ -204,4 +204,17 @@ test('MacroFactor totals are logged, not estimates, and an explicit zero is not 
   assert.equal(plan.week.days[1].calories, 0);
   assert.equal(plan.week.days[1].status, 'logged');
   assert.equal(plan.week.avg_daily_calories, 1550);
+});
+
+test('Sunday night in Los Angeles stays on the same food day and week as Tasks', async () => {
+  await import('../task-plan.js');
+  const now = new Date('2026-12-14T04:10:00Z');
+  const day = localDateISO(now);
+  assert.equal(day, globalThis.TaskPlan.date(now));
+  assert.equal(day, '2026-12-13');
+  assert.equal(mondayOf(day),'2026-12-07');
+  const p=buildFoodPlan({'2026-12-13':food(630,33)}, {calories:3300}, day);
+  assert.equal(p.today.calories,630);
+  assert.equal(p.today.protein,33);
+  assert.equal(localDateISO(new Date('2026-12-14T08:00:00Z')), '2026-12-14');
 });

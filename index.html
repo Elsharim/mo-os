@@ -2622,6 +2622,12 @@
   .mn-cat span:last-child{color:var(--muted);font-family:var(--mono);font-size:12px}
   .mn-empty{padding:28px 24px;text-align:center;color:var(--muted);font-size:14px;line-height:1.6}
 
+  .mn-line,.mn-inputs{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0;flex-wrap:wrap;overflow-wrap:anywhere}
+  .mn-inputs>*{max-width:100%;background:var(--surface,#222);color:var(--text);padding:10px;border:1px solid #8884;border-radius:10px}
+  .mn-stack{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+  .mn-plastic{background:linear-gradient(145deg,color-mix(in srgb,var(--ink) 12%,transparent),transparent 62%);min-width:0}
+  .mn-plastic hr{border:0;border-top:1px solid #8883;margin:22px 0}
+  .mn-plastic .bd-big{margin:6px 0 18px}
   .mn-hero{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:16px;padding:26px 28px}
   .mn-big{font-family:var(--display);font-size:44px;font-weight:600;letter-spacing:-.04em;line-height:1.05;margin-top:6px}
   .mn-delta{font-size:13px;margin-top:8px;color:var(--muted)}.mn-delta.up{color:var(--good)}.mn-delta.down{color:#f87171}
@@ -3392,6 +3398,37 @@
 .task-rank{color:var(--tc);font-size:18px;font-weight:800;min-width:14px}
 .tier.ti1 .tr:first-of-type .tr-main:before{content:'DO FIRST';font-size:11px;font-weight:800;letter-spacing:1.3px;color:var(--tc)}
 .ts-tiers{flex-wrap:wrap}
+/* Today's list */
+.tk-layout{gap:26px;grid-template-columns:minmax(0,1.8fr) minmax(290px,1fr)}
+.tk-layout .tier,#tl-wrap .tl{background:#141416;border:1px solid #ffffff10;border-radius:21px;box-shadow:none;overflow:hidden;padding:6px 16px 8px;margin:0 0 16px}
+.tk-layout .tier .task-label{display:flex;align-items:center;gap:9px;text-transform:none;letter-spacing:-.4px;font:650 17px var(--display,sans-serif);margin:13px 6px;color:#f6f6f8}
+.task-label:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--tc)}
+.ti3 .task-label:before{background:#9296a0}
+.task-label small{color:#9a9aa4;font-size:12px;font-weight:500}
+.tk-layout .tier .tr{padding:17px 6px;align-items:center;gap:13px}
+.tk-layout .tr-main{min-width:0;overflow-wrap:anywhere}
+.tk-layout .ti1 .tr:first-of-type{background:linear-gradient(108deg,#46291f,#271e1c);border:1px solid #ff8d5738;margin:0 0 6px;padding:19px 12px;border-radius:15px}
+.tk-layout .ti1 .tr:first-of-type+.tr{border:0}
+.tk-layout .ti1 .tr:first-of-type .tr-main:before{content:'UP FIRST';color:#ff996c;font-size:10px;display:block;margin-bottom:5px}
+.tk-layout .ti1 .tr:first-of-type .tr-name{font-size:clamp(17px,1.5vw,21px);letter-spacing:-.55px}
+.tk-layout .task-rank{color:#aeabb1;font-size:13px;font-variant-numeric:tabular-nums}
+.tk-layout .tr:first-of-type .task-rank{color:#ff9c6c}
+.tk-layout .tr-dot{opacity:.7}
+.tk-layout .tr-name{font-weight:540;font-size:15px}
+.tk-layout .tk-capture{border-radius:16px;background:#141416;box-shadow:none}
+.tk-layout .ag.card{border:none;background:none;box-shadow:none;padding:0}
+.tk-layout .ag-row{margin:8px 0;background:#1d1d21;border-radius:12px;padding:14px 10px}
+.tk-layout .ag-bar{background:#a595fa;border-radius:6px}
+.tk-layout .ag-now span{color:#ff9669}
+.tk-layout .tl-head{padding:14px 4px 8px}
+.tk-layout .tl-head h3{font-size:17px}
+.tk-summary{display:flex;gap:12px;align-items:center;color:#a5a5ae;font-size:13px}
+.tk-meter{width:86px;height:5px;background:#2b2b31;border-radius:5px;overflow:hidden}
+.tk-meter i{display:block;height:100%;background:#8bd9b6}
+.tk-layout .tier:has(.task-label:only-child){min-height:0;padding-block:0}
+.tk-layout .tier:has(.task-label:only-child) .task-label{opacity:.55;font-size:14px}
+@media(max-width:980px){.tk-layout{grid-template-columns:minmax(0,1fr);gap:12px}}
+@media(max-width:600px){.tk-layout .tier{padding-inline:9px}.tk-layout .tier .tr{gap:9px}.tk-summary{font-size:12px}.tk-meter{width:50px}.tk-layout .tr-name{font-size:14px}.tk-layout .ti1 .tr:first-of-type{padding:15px 9px}}
 </style></head>
 <body>
 <div class="shell">
@@ -4379,20 +4416,24 @@ function tierRow(t,rank){
     <button class="tr-dot" data-tier="${t.id}" title="Tap to change colour"></button>
   </div>`;
 }
+function dayPlan(events){
+  return TaskPlan.plan(openTasks().map(t=>({...t,step:openSteps(t)[0]?.text,project:outcomeById(t.outcomeId)?.name})),events||[]);
+}
 function renderTasks(){
   ensureAreas();
   const dToday=doneToday();
-  const groups=TaskPlan.plan(openTasks().map(t=>({...t,project:outcomeById(t.outcomeId)?.name})),_life.today?.data?.calendar?.events||[]);
+  const groups=dayPlan(_life.today?.data?.calendar?.events);
+  const todayCount=dToday.length+groups.P1.length;
   const block=(p,cls)=>{
     const list=groups[p];
     if(!list.length&&p==='W')return '';
     return `<section class="tier ${cls}" data-drop="${p}">
-      <h3 class="task-label">${TaskPlan.labels[p]}</h3>
+      <h3 class="task-label">${TaskPlan.labels[p]} <small>${list.length}</small></h3>
       ${list.map((x,i)=>tierRow(execData().tasks[x.id],p==='P1'?i+1:0)).join('')}
     </section>`;
   };
   main.innerHTML=`<div class="view">
-    <div class="head"><div><h2 class="sec">Tasks</h2></div></div>
+    <div class="head"><h2 class="sec">Tasks</h2><div class="tk-summary"><span class="tk-meter"><i style="width:${100*dToday.length/(todayCount||1)}%"></i></span>${dToday.length} done · ${groups.P1.length} today</div></div>
     <div class="tk-layout"><div>
     <div class="tk-capture">
       <input id="tk-add" placeholder="Add a task" autocomplete="off">
@@ -5745,7 +5786,7 @@ function renderMorning(){
         <button class="btn ${moEdit?'solid':'iconbtn'}" id="mo-edit" title="Edit">${moEdit?'Done editing':'✎'}</button>
         ${!moEdit?`<button class="btn iconbtn mo-music-btn ${musicPlaying()?'on':''}" id="mo-music" title="Music">♪</button>`:''}
         ${!moEdit?'<button class="btn" id="mo-flow">▶ Morning flow</button>':''}
-        <button class="btn solid" id="mo-start">Start the day →</button>
+        <button class="btn solid" id="mo-start">${hour>=17?'Review tasks':'Start the day'} →</button>
       </div>
     </div>
 
@@ -6165,11 +6206,11 @@ function todaySay(d){
   if(cal){
     const up=cal.events.filter(e=>!e.past);
     if(!cal.events.length)out.push('Nothing on the calendar today, so it\'s all deep work.');
-    else if(!up.length)out.push(`All ${cal.events.length} of today's calls are done.`);
+    else if(!up.length)out.push(`Nothing left on today's calendar.`);
     else{
       const first=up[0];
       const fed=f&&f.calories>=600;
-      out.push(`You've got <b>${up.length} call${up.length>1?'s':''}</b> left, next at <b>${fmt12(first.start)}</b>${fed?'.':', so eat something real before then.'}`);
+      out.push(`You've got <b>${up.length} event${up.length>1?'s':''}</b> left, next at <b>${fmt12(first.start)}</b>${fed?'.':', so eat something real before then.'}`);
     }
   }
   if(f){
@@ -6207,12 +6248,12 @@ function todayCard(d){
     (()=>{const w=d&&d.calls,t=w&&w.today,wk=w&&w.week;
       const main=t?t.showed+'<small>'+(t.showed===1?'call':'calls')+' taken</small>':(cal?cal.events.length+'<small>today</small>':'·');
       const sub=t?'of '+t.booked+' booked'+(wk&&wk.showed?' · '+wk.showed+' this week':''):(cal?(up[0]?'Next '+fmt12(up[0].start):(cal.events.length?'All done':'None booked')):'Calendar not linked yet');
-      return `<div class="ts"><div class="ts-k">Calls</div><div class="ts-v">${main}</div><div class="ts-s">${sub}</div></div>`;})()
+      return `<div class="ts"><div class="ts-k">${t?'Calls':'Calendar'}</div><div class="ts-v">${main}</div><div class="ts-s">${sub}</div></div>`;})()
   ].join('');
   const sched=cal&&cal.events.length
     ?cal.events.slice(0,7).map(e=>`<div class="sch ${e.past?'past':''} ${up[0]===e?'next':''}"><span class="sch-t">${fmt12(e.start)}</span><span class="sch-n">${esc(e.title)}</span>${up[0]===e?'<span class="sch-b">next</span>':''}</div>`).join('')+(cal.events.length>7?`<div class="tday-empty">+${cal.events.length-7} more</div>`:'')
     :`<div class="tday-empty">${cal?'Nothing booked today.':'Your calls show up here once the calendar is linked.'}</div>`;
-  const nowItems=focusBoard(openTasks()).now.map(x=>x.t);
+  const nowItems=dayPlan(cal?.events).P1.slice(0,3);
   const top=nowItems.length
     ?nowItems.map(t=>`<div class="t3" data-now="${t.id}"><i></i><span>${esc(t.name)}</span></div>`).join('')
     :`<div class="tday-empty">Nothing in Now. <a class="link" id="now-pick" style="color:var(--accent);cursor:pointer">Open Tasks</a></div>`;
@@ -6839,7 +6880,7 @@ function timelineHTML(){
   if(!nowDone&&items.length)rows.push(`<div class="ag-now"><span>now · ${tlFmt(new Date())}</span></div>`);
   const pickName=tlPick&&E.tasks[tlPick]?E.tasks[tlPick].name:'';
   return `<div class="tl ${window.__tlCollapsed?'collapsed':''}">
-    <div class="tl-head"><h3>Today</h3><span class="h3sub">${new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</span></div>
+    <div class="tl-head"><h3>Schedule</h3><span class="h3sub">${new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</span></div>
     <button class="btn btn-sm tl-toggle" id="tl-toggle">${window.__tlCollapsed?'Show calendar':'Hide calendar'}</button>
     <div class="ag card" id="tl-scroll">
       ${(()=>{const at=cal&&cal.synced_at?Date.parse(cal.synced_at):null;const h=at?Math.round((Date.now()-at)/36e5):null;if(cal&&cal.needs_reconnect)return `<div class="ag-stale">Google Calendar needs a reconnect. <a href="/api/gcal/connect" style="color:inherit">Connect again</a>.</div>`;return h!=null&&h>=1&&!(cal&&cal.source==='google')?`<div class="ag-stale">Calendar hasn't synced for ${h<48?h+' hour'+(h===1?'':'s'):Math.round(h/24)+' days'}. <a href="/api/gcal/connect" style="color:inherit">Connect Google Calendar directly</a> so nothing has to be re-run.</div>`:'';})()}
@@ -6899,7 +6940,7 @@ let mnTab=(()=>{try{return localStorage.getItem('os:mnTab')||'overview';}catch(_
 function mnParts(d){
   const tx=d.tax||{},est=tx.estimate||{},bt=d.by_type_cad||{};
   const invested=(bt.investment||0)+(bt.crypto||0),owed=(bt.credit||0)+(bt.loan||0);
-  const byInst={};(d.accounts||[]).filter(a=>Math.abs(a.balance)>=1).forEach(a=>{const k=a.institution||'Other';(byInst[k]=byInst[k]||[]).push(a);});
+  const byInst=Object.create(null);(d.accounts||[]).forEach(a=>{const k=a.institution||'Other';(byInst[k]=byInst[k]||[]).push(a);});
   const instSum=k=>byInst[k].reduce((t,x)=>t+(['credit','loan'].includes(x.type)?-x.cad:x.cad),0);
   const instOrder=Object.keys(byInst).sort((a,b)=>instSum(b)-instSum(a));
   const gap=tx.gap_cad||0,ok=gap>=0;
@@ -6912,8 +6953,8 @@ function mnOverview(d){
   const tot=assets.reduce((a,[,v])=>a+v,0)||1;
   const last=(tx.payouts||[]).slice(-1)[0];
   return `
-    ${d.as_of?`<div class="card mn-hero">
-      <div><div class="bd-cap">Net worth, everything in CAD</div><div class="mn-big">${cad(d.net_worth_cad)}</div>
+    ${d.as_of?`<button class="btn" style="margin-bottom:14px;white-space:normal;height:auto" data-mntab="accounts">Snapshot · ${esc(d.as_of)} &nbsp; / &nbsp; ${d.accounts.filter(a=>/estimate|unverified|days old/.test(mnSource(a))).length} of ${d.accounts.length} balances need checking →</button><div class="card mn-hero">
+      <div><div class="bd-cap">Recorded net worth · CAD</div><div class="mn-big">${cad(d.net_worth_cad)}</div>
         <div class="mn-delta ${d.change_30d_cad>=0?'up':'down'}">${d.change_30d_cad!=null?(d.change_30d_cad>=0?'▲ +':'▼ ')+cad(d.change_30d_cad)+' in the last 30 days':'As of '+dateLbl(d.as_of)}</div></div>
       <div class="mn-hero-side">
         <div><span>Cash</span><b>${cad(d.liquid_cad)}</b></div>
@@ -6968,25 +7009,95 @@ function mnTax(d){
       <div class="card"><h3>Payouts <span class="h3sub">gross, converted on the day</span></h3><div class="bd-rows">${payRows||'<div class="bd-empty">None logged yet.</div>'}</div></div>
     </div>`;
 }
+const moneyFmt=(v,c)=>v==null?'—':esc(c)+' '+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+function mnSource(a){
+  if(!a.balance_date||!a.source||a.source==='unknown')return 'Source unverified';
+  const days=Math.round((Date.parse(new Date().toLocaleDateString('sv-SE',{timeZone:'America/Los_Angeles'}))-Date.parse(a.balance_date))/86400000);
+  return esc(a.source)+' · '+esc(a.balance_date)+(days>1?' · '+days+' days old':'');
+}
+function mnCards(d){
+  return '<div class="grid g2">'+d.accounts.filter(a=>a.type==='credit').map((a,i)=>{
+    const b=a.statement||{},fmt=v=>moneyFmt(v,a.currency), series=a.trend||[];
+    const vs=series.map(x=>x[1]),lo=Math.min(...vs),hi=Math.max(...vs);
+    const points=vs.map((v,j)=>[j*300/Math.max(1,vs.length-1),54-48*(v-lo)/(hi-lo||1)].join(',')).join(' ');
+    return `<article class="card mn-plastic" style="--ink:${i%2?'#a9a1ff':'#ff996c'}">
+      <h3>${esc(a.name)} <span class="h3sub">${esc(a.institution)}</span></h3>
+      <div class="bd-cap">Balance · ${mnSource(a)}</div><div class="bd-big">${fmt(a.balance)}</div>
+      ${vs.length>1?`<svg viewBox="0 0 300 60" preserveAspectRatio="none" width="100%" height="68" role="img" aria-label="Recorded balances"><polyline points="${points}" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+      <div class="mn-line bd-cap"><span>${dateLbl(series[0][0])}</span>Recorded balances<span>${dateLbl(series.at(-1)[0])}</span></div>`:''}
+      <hr><div class="mn-line"><b>${b.statement_date?'Statement · '+esc(b.statement_date):'Statement needed'}</b><b>${fmt(b.statement_balance)}</b></div>
+      <div class="mn-line"><span>Due date</span><b>${esc(b.due_date||'Unverified')}</b></div>
+      <div class="mn-line"><span>Minimum</span><b>${fmt(b.minimum_due)}</b></div>
+      ${b.credit_limit?`<div class="mn-line"><span>Limit · ${fmt(b.credit_limit)}</span>${Math.round(100*a.balance/b.credit_limit)}% used</div><div class="mn-bar"><b style="width:${Math.max(0,Math.min(100,100*a.balance/b.credit_limit))}%;background:var(--ink)"></b></div>`:''}
+      </article>`;
+  }).join('')+'</div>';
+}
+function mnSubs(d){
+  const all=d.subscriptions||[], active=all.filter(u=>u.status==='active'), review=all.filter(u=>u.status==='review');
+  const yearly=u=>u.amount*({monthly:12,weekly:52,annual:1,quarterly:4}[u.cadence]);
+  const totals=[...new Set(active.map(u=>u.currency))].map(c=>{
+    const list=active.filter(u=>u.currency===c),sum=list.reduce((t,u)=>t+yearly(u),0);
+    return `<div class="card"><div class="bd-cap">Monthly equivalent · ${list.length} confirmed</div><div class="bd-big">${moneyFmt(sum/12,c)}</div><div class="bd-cap">${moneyFmt(sum,c)} per year</div>
+    ${list.sort((a,b)=>yearly(b)-yearly(a)).map(u=>`<div class="mn-line"><b>${esc(u.merchant)}</b>${moneyFmt(u.amount,c)} / ${esc(u.cadence)}</div><div class="mn-bar"><b style="width:${yearly(u)*100/sum}%;background:var(--accent)"></b></div><div class="bd-cap">${esc(u.account)} · Paid ${esc(u.last_paid)} · ${u.next_due?'Renewal '+esc(u.next_due):'Renewal unknown'}</div>`).join('')}</div>`;
+  }).join('');
+  return `<div class="mn-stack">${totals||'<div class="card"><h3>No confirmed subscriptions yet</h3>Check a posted transaction export below or have the assistant log verified renewals.</div>'}
+    ${review.length?`<div class="card"><h3>Review · excluded from totals</h3>${review.map(u=>mnPick(u,all.indexOf(u))).join('')}</div>`:''}
+    <div class="card"><h3>Find repeat charges</h3><p class="bd-cap">Choose one account’s posted CSV with at least two billing cycles. Only selected items are saved. This does not update balances.</p>
+    <div class="mn-inputs"><select aria-label="Account" id="mn-ac">${d.accounts.map((a,i)=>`<option value="${i}">${esc(a.name)} · ${esc(a.currency)}</option>`).join('')}</select>
+    <select aria-label="Date format" id="mn-date"><option value="MDY">MM/DD/YYYY or ISO</option><option value="DMY">DD/MM/YYYY or ISO</option></select>
+    <select aria-label="Charge sign" id="mn-sign"><option value="-">Negative charges</option><option value="+">Positive charges</option></select>
+    <input aria-label="CSV" type="file" accept=".csv" id="mn-file"><button class="btn" id="mn-scan">Preview</button></div><div id="mn-preview"></div>
+    </div><div role="status" id="mn-status"></div></div>`;
+}
+function mnPick(u,i){
+  return `<div class="mn-line"><div><b>${esc(u.merchant)}</b><div class="bd-cap">${esc(u.account)} · ${moneyFmt(u.amount,u.currency)} · ${esc(u.cadence)} · ${esc(u.last_paid)}</div></div><button class="btn" data-confirm="${i}">Track</button></div>`;
+}
+function mnBind(el,d){
+  const find=id=>el.querySelector('#mn-'+id), all=d.subscriptions||[];
+  let preview=[];
+  if(!find('scan'))return;
+  for(const id of ['ac','date','sign','file'])find(id).onchange=()=>{preview=[];find('preview').innerHTML='';};
+  find('scan').onclick=async()=>{
+    const out=find('preview'), file=find('file').files[0];
+    try{
+      if(!file||file.size>5000000)throw Error('Choose a CSV under 5 MB.');
+      const {candidates}=await import('/recurring.js');
+      preview=candidates(await file.text(),d.accounts[+find('ac').value],find('date').value,find('sign').value==='+');
+      out.innerHTML=preview.map((u,i)=>mnPick(u,i+all.length)).join('')||'No repeat charges matched. Check the date format and charge sign.';
+    }catch(e){out.textContent=e.message;}
+  };
+  el.onclick=async e=>{
+    const button=e.target.closest('[data-confirm]');
+    if(!button)return;
+    button.disabled=true;
+    const item=[...all,...preview][+button.dataset.confirm];
+    try{
+      const result=await fetch('/api/life?view=money',{method:'POST',headers:{'content-type':'application/json','x-moos-secret':mediaSecret()},body:JSON.stringify({subscriptions:[{...item,status:'active'}]})});
+      if(!result.ok)throw Error();
+      delete _life.money;
+      if(currentView==='money') renderMoney();
+    }catch{find('status').textContent='Could not verify save. Refresh before retrying.';}
+  };
+}
 function mnAccounts(d){
   const {byInst,instSum,instOrder}=mnParts(d);
   if(!d.as_of)return '<div class="card"><div class="mn-empty">No balances yet. Tell Grok <b>"log my balances"</b>.</div></div>';
-  return `<div class="bd-cap" style="margin:-6px 0 14px">As of ${dateLbl(d.as_of)}</div>
-    <div class="mn-cols">${instOrder.map(inst=>`<div class="card" style="margin-bottom:16px"><h3>${esc(inst)} <span class="h3sub">${cad(instSum(inst))}</span></h3>${byInst[inst].sort((a,b)=>b.cad-a.cad).map(a=>`<div class="mn-acc ${['credit','loan'].includes(a.type)?'neg':''}"><div><div class="n">${esc(a.name)}</div><div class="i">${TYPE_LBL[a.type]||a.type}</div></div><div class="b">${['credit','loan'].includes(a.type)?'-':''}${a.currency!=='CAD'?a.currency+' '+nf(Math.round(a.balance)):cad(a.balance)}${a.currency!=='CAD'?`<small>${cad(a.cad)} CAD</small>`:''}</div></div>`).join('')}</div>`).join('')}</div>`;
+  return `<div class="bd-cap" style="margin:-6px 0 14px">Snapshot · ${dateLbl(d.as_of)}</div>
+    <div class="mn-cols">${instOrder.map(inst=>`<div class="card" style="margin-bottom:16px"><h3>${esc(inst)} <span class="h3sub">${cad(instSum(inst))}</span></h3>${byInst[inst].sort((a,b)=>b.cad-a.cad).map(a=>`<div class="mn-acc ${['credit','loan'].includes(a.type)?'neg':''}"><div><div class="n">${esc(a.name)}</div><div class="i">${esc(TYPE_LBL[a.type]||a.type)} · ${mnSource(a)}</div></div><div class="b">${['credit','loan'].includes(a.type)?'-':''}${moneyFmt(a.balance,a.currency)}${a.currency!=='CAD'?`<small>${cad(a.cad)} CAD</small>`:''}</div></div>`).join('')}</div>`).join('')}</div>`;
 }
 function moneyHTML(d){
   if(!d||d.error)return '<div class="bd-empty">Could not load right now.</div>';
-  return ({overview:mnOverview,tax:mnTax,accounts:mnAccounts}[mnTab]||mnOverview)(d);
+  return ({overview:mnOverview,cards:mnCards,subscriptions:mnSubs,tax:mnTax,accounts:mnAccounts}[mnTab]||mnOverview)(d);
 }
 function renderMoney(){
-  const tabs=[['overview','Overview'],['tax','Tax'],['accounts','Accounts']];
-  main.innerHTML=`<div class="view"><div class="head"><div><h2 class="sec">Money</h2><p class="sec-sub">${mnTab==='tax'?'2026 estimate':'Updated every morning'}</p></div></div>
+  const tabs=[['overview','Overview'],['cards','Cards'],['subscriptions','Subscriptions'],['accounts','Accounts'],['tax','Tax']];
+  main.innerHTML=`<div class="view"><div class="head"><div><h2 class="sec">Money</h2><p class="sec-sub">${mnTab==='tax'?'2026 estimate':'Balances and recurring payments'}</p></div></div>
     <div class="bd-top"><div class="bd-tabs bd-tabs-u">${tabs.map(([k,l])=>`<button class="bd-tab ${mnTab===k?'on':''}" data-mt="${k}">${l}</button>`).join('')}</div></div>
     <div id="mn"><div class="bd-empty">Loading…</div></div></div>`;
   main.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{mnTab=b.dataset.mt;try{localStorage.setItem('os:mnTab',mnTab);}catch(_){}renderMoney();});
   const paint=(d)=>{const el=document.getElementById('mn');if(!el||currentView!=='money')return;
     if(d&&d.needsUnlock){el.innerHTML=`<div class="tday-connect" style="margin:0"><span>Confirm your PIN once on this device to see your money.</span><button class="btn btn-sm" id="mn-connect">Connect</button></div>`;el.querySelector('#mn-connect').onclick=async()=>{await ensureMediaSecret();renderMoney();};return;}
-    el.innerHTML=moneyHTML(d);
+    el.innerHTML=moneyHTML(d);if(mnTab==='subscriptions'&&d&&!d.error)mnBind(el,d);
     el.querySelectorAll('[data-mntab]').forEach(c=>c.onclick=()=>{mnTab=c.dataset.mntab;try{localStorage.setItem('os:mnTab',mnTab);}catch(_){}renderMoney();});};
   if(_life.money)paint(_life.money.data);
   lifeData('money').then(paint);

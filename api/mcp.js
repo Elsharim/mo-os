@@ -144,7 +144,7 @@ const TOOLS = [{
   }, required: ['text', 'date'] }
 }, {
   name: 'food_and_weight',
-  description: "Mo's daily calories, protein, carbs, fat, steps and bodyweight (lbs), from MacroFactor via Apple Health, plus the weekly calorie budget. food_plan.today is calories eaten vs the adjusted daily target (base stays 3,000), protein vs 150g, and whether protein is hit. food_plan.week is Monday–Sunday in Europe/Sarajevo: eaten vs the working budget, remaining, average over completed logged days, adjusted target for the days left, and ahead/behind pace. When every completed day is logged, that budget is the weekly goal (21,000, or 7 × base). When any completed day is unlogged, today.provisional and week.provisional are true: budget is the base times logged days plus days left, and today.note says the target is based on logged days only. Do not quote the full weekly goal as the gap in that case. food_plan.recent_weeks keeps earlier weeks. food_plan.bulk is latest weight and progress from his start weight (145) to 170. Unlogged days are unlogged, not zero. Today's intake does not change today's target. Weight trend fields (7-day average, weekly change) are unchanged. Use food_plan when you tell him what to eat, and never tell him to cram past the capped target.",
+  description: "Mo's daily calories, protein, carbs, fat, steps and bodyweight (lbs), from MacroFactor via Apple Health, plus the weekly calorie budget. food_plan.today is calories eaten vs the adjusted daily target (use the current base from food_plan.targets), protein vs 150g, and whether protein is hit. food_plan.week is Monday–Sunday in America/Los_Angeles: eaten vs the working budget, remaining, average over completed logged days, adjusted target for the days left, and ahead/behind pace. When every completed day is logged, that budget is the weekly goal (21,000, or 7 × base). When any completed day is unlogged, today.provisional and week.provisional are true: budget is the base times logged days plus days left, and today.note says the target is based on logged days only. Do not quote the full weekly goal as the gap in that case. food_plan.recent_weeks keeps earlier weeks. food_plan.bulk is latest weight and progress from his start weight (145) to 170. Unlogged days are unlogged, not zero. Today's intake does not change today's target. Weight trend fields (7-day average, weekly change) are unchanged. Use food_plan when you tell him what to eat, and never tell him to cram past the capped target.",
   inputSchema: { type: 'object', properties: { days: { type: 'number', description: 'How many recent days, 1 to 90. Default 7.' } } }
 }, {
   name: 'log_food',
@@ -170,21 +170,31 @@ const TOOLS = [{
   inputSchema: { type: 'object', properties: { calories: { type: 'number' }, protein: { type: 'number' }, weekly_calories: { type: 'number', description: 'Monday–Sunday calorie budget. Omit to keep the stored value, or the default of 7 × daily calories.' }, workouts_per_week: { type: 'number' }, goal_weight_lb: { type: 'number' }, start_weight_lb: { type: 'number', description: 'Bulk starting weight. Progress is from here to goal_weight_lb.' }, weekly_gain_lb: { type: 'number' }, tracking_since: { type: 'string', description: 'YYYY-MM-DD, the day he started tracking properly; averages for gym, food and weight only count from here' } } }
 }, {
   name: 'log_money',
-  description: "Save today's account balances to MO OS (run this every morning from Mo's Plaid connection, and whenever he asks). Pass every account with its balance and currency; types: cash, savings, investment, crypto, tax (his tax reserve account), credit, loan. Credit and loan balances are what he owes (positive number). Optionally pass this month's income and spending in CAD and top spending categories. MO OS converts to CAD and tracks net worth over time.",
+  description: "Read money first. Merge partial balances by exact institution, account label and currency. Send source with balance_date from the evidence, never the sync date. Use estimate for alert-based balances. Attach statement only from an actual card statement. Subscriptions alone do not change balances. Use review for possible repeats, active only for verified subscriptions, and next_due only if explicit. Never send numbers identifying accounts.",
   inputSchema: { type: 'object', properties: {
     date: { type: 'string', description: 'YYYY-MM-DD in his local time, default today' },
     accounts: { type: 'array', items: { type: 'object', properties: {
       name: { type: 'string' }, institution: { type: 'string' }, type: { type: 'string', enum: ['cash', 'savings', 'investment', 'crypto', 'tax', 'credit', 'loan', 'other'] },
-      currency: { type: 'string', description: 'CAD, USD, EUR...' }, balance: { type: 'number' }
-    }, required: ['name', 'balance'] } },
+      currency: { type: 'string', description: 'CAD, USD, EUR...' }, balance: { type: 'number' },
+      source:{type:'string',enum:['feed','bank','export','statement','estimate','unknown']},
+      balance_date:{type:'string'},new_account:{type:'boolean'},
+      statement:{type:'object',properties:{statement_date:{type:'string'},due_date:{type:'string'},statement_balance:{type:'number'},minimum_due:{type:'number'},credit_limit:{type:'number'}},required:['statement_date']}
+    }, required: ['name','institution','currency','type','balance'] } },
+    subscriptions:{type:'array',items:{type:'object',properties:{
+      merchant:{type:'string'},account:{type:'string'},currency:{type:'string'},amount:{type:'number'},
+      cadence:{type:'string',enum:['monthly','annual','quarterly','weekly']},
+      status:{type:'string',enum:['active','review','cancelled','ignored']},
+      source:{type:'string',enum:['feed','statement','export','manual','receipt']},
+      last_paid:{type:'string'},next_due:{type:'string'}
+    },required:['merchant','account','currency','amount','cadence','status','source','last_paid']}},
     income_month_cad: { type: 'number', description: 'Money in this month so far, CAD' },
     spent_month_cad: { type: 'number', description: 'Spending this month so far, CAD (not transfers between his own accounts)' },
     top_spending: { type: 'array', items: { type: 'object', properties: { category: { type: 'string' }, cad: { type: 'number' } } } },
     note: { type: 'string' }
-  }, required: ['accounts'] }
+  } }
 }, {
   name: 'money',
-  description: "Mo's money from MO OS: net worth in CAD and its 30 day change, every account balance, cash vs investments, runway in months, this month's income, spending, saved %, top spending, and tax to set aside. Use it for money questions and in the night check-in / Sunday review.",
+  description: "Check each account source and balance_date before answering. Missing dates are unverified. Review subscriptions are excluded from confirmed spend. Money from MO OS: net worth in CAD and its 30 day change, every account balance, cash vs investments, runway in months, this month's income, spending, saved %, top spending, and tax to set aside. Use it for money questions and in the night check-in / Sunday review.",
   inputSchema: { type: 'object', properties: { days: { type: 'number', description: 'History length for net worth, default 90' } } }
 }, {
   name: 'log_payout',
@@ -240,9 +250,9 @@ const TOOLS = [{
 }];
 
 const INSTRUCTIONS = [
-  "MO OS is Mo's personal operating system. Tools: projects, add_tasks, complete_tasks, delete_tasks, update_tasks, list_tasks, remove_log, write_journal, read_journal, edit_journal, disciplines, tick, goals, summary, whoop (sleep/recovery), hevy (lifts), hevy_edit (log/edit workouts and routines in Hevy), food_and_weight, log_food, log_weight, remove_food, set_food_targets, log_money (push balances from Plaid), money, set_money_settings.",
+  "MO OS is Mo's personal operating system. Tools: projects, add_tasks, complete_tasks, delete_tasks, update_tasks, list_tasks, remove_log, write_journal, read_journal, edit_journal, disciplines, tick, goals, summary, whoop (sleep/recovery), hevy (lifts), hevy_edit (log/edit workouts and routines in Hevy), food_and_weight, log_food, log_weight, remove_food, set_food_targets, log_money (dated balances, statements and subscriptions), money, set_money_settings.",
   "Tasks: read list_tasks first. Capture concise actions and skip duplicates across projects. Rank automatically using confirmed deadlines, calendar prep, commitments, blockers and impact. Respect manual overrides. Aim for three Today (P1), then Next (P2), Later (P3), or waiting=true for replies. Revisit unfinished work every morning. Never infer completion. Show task_card for a list request. For what is next give just the first actionable task. No estimates, scores or pep talks.",
-  "FOOD COACH: Mo is bulking from 145 to 170 lbs. Base is 3,000 cal a day, weekly budget is 7 times that base (21,000 unless food_plan.targets.weekly_calories says otherwise), Monday to Sunday in Europe/Sarajevo, protein 150g a day. His real problem is forgetting to eat when he is locked into calls. When he sends a food photo or text, log it right away with log_food (his local date), no questions unless something is truly ambiguous. Estimate realistically from visible portions; for restaurant or delivery food assume oil and bigger portions. If he names a saved meal, pass just the name. Weigh-ins go to log_weight. 'undo' or a correction = remove_food then log again.",
+  "FOOD COACH: Mo is bulking from 145 to 170 lbs. Use current food_plan.targets for base calories, weekly budget and protein, Monday to Sunday in America/Los_Angeles. Read food_and_weight if needed. Never substitute an old default for the saved target. His real problem is forgetting to eat when he is locked into calls. When he sends a food photo or text, log it right away with log_food (his local date), no questions unless something is truly ambiguous. Estimate realistically from visible portions; for restaurant or delivery food assume oil and bigger portions. If he names a saved meal, pass just the name. Weigh-ins go to log_weight. 'undo' or a correction = remove_food then log again.",
   "Reply format after logging, short, exactly like this:\n<one emoji> <meal name>\n<cal> cal · <protein>g protein\n\nToday  <cal so far> / <adjusted daily target> cal\nProtein  <g so far> / <daily protein target>g\n\n<one line: what to eat next and when, tied to his next call if you know his calendar>",
   "The adjusted daily target is food_plan.today.adjusted_daily_target on log_food and food_and_weight. It does not drop as he eats today. If today.provisional is true, the target and the week remaining use the prorated budget (base times logged days plus days left), not the full weekly goal, and you say it is provisional. If today.clamped or today.note is set, the one line tells him to spread the gap, and you never tell him to eat the raw uncapped number. Protein is daily: a high day does not cover a low day. Unlogged days are unlogged, not zero. Weight trend fields on food_and_weight stay as they are.",
   "Tone: like a sharp friend who knows nutrition. Plain words, no hype, no lectures, no em dashes. Praise only when earned (hit protein, new weight high). Never guilt him."

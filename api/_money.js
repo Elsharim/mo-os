@@ -1,3 +1,5 @@
+import {identity, mergeAccounts, upsertSubscriptions, todayLA, day} from './_ledger.js';
+const revisions = new WeakMap();
 // Money: daily snapshots of Mo's accounts (balances by account + currency) and
 // monthly income / spend, pushed by Grok from his Plaid connection (log_money).
 // Stored encrypted in Firestore (poppy/osmoney:Mo) with a server-only secret.
@@ -18,18 +20,23 @@ async function load() {
   const r = await fetch(`${DOC_URL}?key=${API_KEY}`);
   if (r.status === 404) return { days: {}, months: {}, settings: {} };
   if (!r.ok) throw new Error('store read ' + r.status);
-  const v = (((await r.json()).fields || {}).v || {}).stringValue;
-  if (!v) return { days: {}, months: {}, settings: {} };
+  const doc = await r.json();
+  const v = ((doc.fields || {}).v || {}).stringValue;
+  if (!v) throw Error('Missing encrypted record');
   const [iv, ct] = v.split(':').map((x) => new Uint8Array(Buffer.from(x, 'base64')));
   const s = JSON.parse(new TextDecoder().decode(await subtle.decrypt({ name: 'AES-GCM', iv }, await key(), ct)));
   s.days = s.days || {}; s.months = s.months || {}; s.settings = s.settings || {};
+  revisions.set(s,doc.updateTime);
   return s;
 }
 async function save(obj) {
+  if(!process.env.WHOOP_STORE_SECRET) throw Error('Missing encryption configuration');
   const iv = rand(12);
   const ct = await subtle.encrypt({ name: 'AES-GCM', iv }, await key(), new TextEncoder().encode(JSON.stringify(obj)));
   const v = Buffer.from(iv).toString('base64') + ':' + Buffer.from(new Uint8Array(ct)).toString('base64');
-  const r = await fetch(`${DOC_URL}?key=${API_KEY}&updateMask.fieldPaths=v`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { v: { stringValue: v } } }) });
+  const condition = revisions.has(obj) ? 'updateTime='+encodeURIComponent(revisions.get(obj)) : 'exists=false';
+  if(v.length>1000000) throw Error('Money record too large');
+  const r = await fetch(`${DOC_URL}?key=${API_KEY}&updateMask.fieldPaths=v&currentDocument.${condition}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { v: { stringValue: v } } }) });
   if (!r.ok) throw new Error('store write ' + r.status);
 }
 const num = (x) => { if (x == null || x === '') return null; const n = parseFloat(String(x).replace(/[^0-9.-]/g, '')); return Number.isFinite(n) ? n : null; };
@@ -51,20 +58,33 @@ async function fxToCad(s) {
 }
 
 export async function logMoney(a) {
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(a.date || '') ? a.date : new Date().toISOString().slice(0, 10);
+  const date = day(a.date || todayLA(),todayLA());
   const s = await load();
+  const latest = Object.keys(s.days).sort().at(-1);
+  const previous = s.days[latest]?.accounts || [];
+  if(a.subscriptions?.length){
+    s.subscriptions=upsertSubscriptions(s.subscriptions,a.subscriptions,previous,date);
+    if(!a.accounts?.length){
+      await save(s);
+      return {subscriptions:s.subscriptions.length, balances_changed:false};
+    }
+  }
+  if(latest && date<latest) throw Error('Use the latest snapshot or a newer date');
   const rates = await fxToCad(s);
-  const accounts = (Array.isArray(a.accounts) ? a.accounts : []).map((x) => {
-    const cur = String(x.currency || 'CAD').toUpperCase().slice(0, 3);
-    const bal = num(x.balance);
+  const updates = (Array.isArray(a.accounts) ? a.accounts : []).map((x) => {
+    const cur = String(x.currency || 'CAD').toUpperCase();
+    const bal = x.balance;
+    if(!Number.isFinite(bal)||!x.name?.trim()||!(/^[A-Z]{3}$/).test(cur)||!(rates[cur]||FX_DEFAULT[cur])) throw Error('Check account, currency and numeric balance');
     let type = TYPES.includes(String(x.type || '').toLowerCase()) ? String(x.type).toLowerCase() : 'other';
     if (/\btax\b/i.test(String(x.name || ''))) type = 'tax'; // his tax reserve, not an investment
-    return bal == null ? null : {
+    return {
+      source:x.source, balance_date:x.balance_date, statement:x.statement, new_account:x.new_account,
       name: String(x.name || 'Account').slice(0, 80), institution: String(x.institution || '').slice(0, 60),
       type, currency: cur, balance: r2(bal), cad: r2(bal * (rates[cur] || FX_DEFAULT[cur] || 1))
     };
-  }).filter(Boolean);
-  if (!accounts.length) throw new Error('Give at least one account with a balance.');
+  });
+  const accounts = mergeAccounts(previous,updates,date);
+  if (!updates.length) throw new Error('Give at least one account with a balance.');
   // liabilities count against net worth
   const nw = accounts.reduce((t, x) => t + (x.type === 'credit' || x.type === 'loan' ? -Math.abs(x.cad) : x.cad), 0);
   s.days[date] = { accounts, net_worth_cad: r2(nw), updated: new Date().toISOString() };
@@ -101,7 +121,7 @@ export async function moneySummary(days = 90) {
   const latest = latestKey ? s.days[latestKey] : null;
   if (latest) latest.accounts = (latest.accounts || []).map((x) => (/\btax\b/i.test(x.name || '') ? { ...x, type: 'tax' } : x));
   const hist = keys.slice(-Math.min(400, days)).map((k) => ({ date: k, net_worth_cad: s.days[k].net_worth_cad }));
-  const ym = new Date().toISOString().slice(0, 7);
+  const ym = todayLA().slice(0, 7);
   const month = s.months[ym] || {};
   const months = Object.keys(s.months).sort().slice(-12).map((k) => ({ month: k, ...s.months[k] }));
   const set = { tax_rate: 0.3, ...s.settings };
@@ -119,7 +139,12 @@ export async function moneySummary(days = 90) {
     as_of: latestKey || null,
     net_worth_cad: latest ? latest.net_worth_cad : null,
     change_30d_cad: latest && prevKey ? r2(latest.net_worth_cad - s.days[prevKey].net_worth_cad) : null,
-    accounts: latest ? latest.accounts : [],
+    subscriptions: s.subscriptions || [],
+    accounts: (latest?.accounts||[]).map(x=>({...x, source:x.source||'unknown',balance_date:x.balance_date||null,
+      ...(x.type==='credit'?{trend:hist.flatMap(h=>{
+        const row=s.days[h.date].accounts.find(y=>identity(y)===identity(x));
+        return row?[[h.date,row.balance]]:[];
+      })}:{})})),
     by_type_cad: byType,
     liquid_cad: r2(liquid),
     runway_months: liquid && burn ? Math.round((liquid / burn) * 10) / 10 : null,

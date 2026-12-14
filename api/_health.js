@@ -203,12 +203,12 @@ export async function removeFood({ date, name }) {
   return { removed: gone, day_totals: { calories: d.calories, protein: d.protein, carbs: d.carbs, fat: d.fat }, food_plan: buildFoodPlan(s.days, s.targets, localDateISO()) };
 }
 
-// Weekly calorie budget. Weeks are Monday–Sunday on Mo's calendar (Europe/Sarajevo).
+// Weekly calorie budget. Weeks are Monday–Sunday on Mo's calendar (America/Los_Angeles).
 // The adjusted daily target uses food logged before today only, so eating today
 // does not shrink today's target. Missing days stay unlogged, not zero.
 // If any completed day is unlogged, the target is provisional: it is prorated
 // over logged days plus the days still left, not the full weekly goal.
-export const FOOD_TZ = 'Europe/Sarajevo';
+export const FOOD_TZ = 'America/Los_Angeles';
 export const ADJUST_HEADROOM = 700;
 const HISTORY_WEEKS = 26;
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
