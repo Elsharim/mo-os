@@ -55,7 +55,7 @@ async function glance() {
   const ev = cal && !cal.error ? cal.events : [];
   const next = ev.find((e) => !e.past && !/^busy$|sleep|lights out/i.test(e.title)) || null;
   const mins = next ? Math.round((Date.parse(next.start_iso) - Date.now()) / 6e4) : null;
-  const tasks = M && M.tasks ? M.tasks.filter((t) => t.status !== 'completed') : [];
+  const tasks = M && M.tasks ? M.tasks.filter((t) => !t.duplicateOf && !t.waiting && t.status !== 'completed') : [];
   const now = tasks.filter((t) => t.pri === 1 || t.pri === '1').map((t) => t.name);
   const c = work && !work.error ? work.today : null;
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(Date.parse(mon + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10); return { date: d, gym: ws.some((w) => w.date === d), future: d > today }; });
@@ -97,7 +97,21 @@ export default async function handler(req, res) {
   if (req.method === 'POST' && view0 === 'mirror') {
     if (!authed(req)) { res.status(401).json({ error: 'Unauthorized' }); return; }
     let body = req.body; if (typeof body === 'string') { try { body = JSON.parse(body || '{}'); } catch (_) { body = {}; } }
-    try { res.status(200).json({ ok: true, ...(await storeMirror(body || {})) }); }
+    try {
+      // Older clients omit planning metadata. Keep the newer version per task.
+      const recovered=[];
+      const previous=await readMirror().catch(e=>{if(e.message.includes('has not shared'))return {};throw e;});
+      const byId=new Map((previous.tasks||[]).map(t=>[t.id,t]));
+      for(const t of body.tasks||[]){
+        const prior=byId.get(t.id);
+        if(prior?.planAt>(Number(t.planAt)||0)){
+          const {id,planAt,manual,waiting,order,duplicateOf}=prior;
+          const fields={id,planAt,manual,waiting,order,duplicateOf};
+          Object.assign(t,fields);recovered.push(fields);
+        }
+      }
+      res.status(200).json({ ok:true,...(await storeMirror(body||{})),recovered });
+    }
     catch (e) { res.status(500).json({ error: String((e && e.message) || e) }); }
     return;
   }

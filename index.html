@@ -3381,12 +3381,16 @@
   .tk-pjtag{font-size:11px;color:var(--gold);background:rgba(251,191,36,.1);border-radius:6px;padding:1px 7px;margin-right:8px;white-space:nowrap}
 </style>
 <style>
-.tier.ti4{--tc:#bd9bea}
+.tier.ti4{--tc:#c5a4ff}
 .tier:before{display:none}
-.tier .task-label{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--tc);margin:14px 16px 6px}
-.tier.ti3 .task-label{color:#9197a1}
-.tier.ti1 .tr:first-of-type{background:rgba(255,130,70,.12);border-radius:12px;font-weight:700}
-.tier.ti1 .tr:first-of-type .tr-main:before{content:'FIRST';font-size:10px;letter-spacing:1.4px;color:var(--tc)}
+.tier .task-label{font-size:14px;font-weight:750;letter-spacing:1.4px;text-transform:uppercase;color:var(--tc);margin:16px}
+.tier.ti1{--tc:#ff725f;border:1px solid #ff725f80}
+.tier.ti1 .task-label{font-size:18px}
+.tier.ti2{--tc:#ffc451}
+.tier.ti3 .task-label{color:#abb0ba}
+.tier.ti1 .tr:first-of-type{background:rgba(255,100,75,.17);border-radius:12px;font-weight:700}
+.task-rank{color:var(--tc);font-size:18px;font-weight:800;min-width:14px}
+.tier.ti1 .tr:first-of-type .tr-main:before{content:'DO FIRST';font-size:11px;font-weight:800;letter-spacing:1.3px;color:var(--tc)}
 .ts-tiers{flex-wrap:wrap}
 </style></head>
 <body>
@@ -3802,7 +3806,7 @@ function mirrorSnapshot(){
     outcomes:E.outcomes.filter(o=>!o.done||(o.doneAt||0)>=cutoff).map(o=>({id:o.id,name:o.name,areaId:o.areaId||null,nextId:(nextActionOf(o)||{}).id||null,ask:!nextActionOf(o)&&!o.done,done:!!o.done,ts:o.ts||0})),
     tasks:Object.values(E.tasks).filter(t=>t.status!=='completed'||(t.completedAt||0)>=cutoff).map(t=>{
       const pr=taskPriority(t);
-      return {id:t.id,name:t.name,manual:t.manual,waiting:t.waiting,duplicateOf:t.duplicateOf,order:t.order,projectId:t.projectId,outcomeId:t.outcomeId||null,today:pr==='P1',priority:pr,pri:pr==='P1'?1:pr==='P3'?3:2,status:t.status,when:t.when||null,ts:t.ts,touchedAt:t.touchedAt||t.ts||0,completedAt:t.completedAt,step:(openSteps(t)[0]||{}).text||null,steps:openSteps(t).map(x=>x.text)};
+      return {id:t.id,name:t.name,planAt:t.planAt,manual:t.manual,waiting:t.waiting,duplicateOf:t.duplicateOf,order:t.order,projectId:t.projectId,outcomeId:t.outcomeId||null,today:pr==='P1',priority:pr,pri:pr==='P1'?1:pr==='P3'?3:2,status:t.status,when:t.when||null,ts:t.ts,touchedAt:t.touchedAt||t.ts||0,completedAt:t.completedAt,step:(openSteps(t)[0]||{}).text||null,steps:openSteps(t).map(x=>x.text)};
     }),
     journal:Object.keys(J).sort().reverse().slice(0,120).map(k=>({key:k,title:J[k].title||'',text:J[k].text||'',ts:J[k].ts||0,done:!!J[k].done})),
     disciplines:S.disciplines||[],
@@ -3824,7 +3828,16 @@ async function pushMirrorOnce(){
   if(cmp===_mirrorLast)return;
   body.builtAt=Date.now();
   const r=await fetch('/api/life?view=mirror',{method:'POST',headers:{'Content-Type':'application/json','x-moos-secret':sec},body:JSON.stringify(body)});
-  if(r.ok)_mirrorLast=cmp;
+  if(r.ok){
+    _mirrorLast=cmp;
+    const {recovered=[]}=await r.json();
+    let changed=false;
+    for(const patch of recovered){
+      const t=execData().tasks[patch.id];
+      if(t&&patch.planAt>(t.planAt||0)){Object.assign(t,patch);touchTask(t.id);changed=true;}
+    }
+    if(changed){save();if(currentView==='tasks'&&!document.querySelector('#tsheet,#tk-add:focus'))renderTasks();}
+  }
 }
 function pushMirror(){
   const job=_mirrorTail.then(()=>pushMirrorOnce());
@@ -4353,10 +4366,11 @@ function stepsOf(t){
   return t.steps;
 }
 const openSteps=t=>stepsOf(t).filter(x=>!x.done);
-function tierRow(t){
+function tierRow(t,rank){
   const project=outcomeById(t.outcomeId)?.name;
   const os=openSteps(t),first=os[0];
   return `<div class="tr" data-id="${t.id}" draggable="true">
+    ${rank?`<strong class="task-rank">${rank}</strong>`:""}
     ${tkBox(t.id,false)}
     <div class="tr-main" data-open="${t.id}">
       <div class="tr-name"><span>${esc([project,t.name].filter(Boolean).join(" · "))}</span>${tkWhen(t)}</div>
@@ -4374,7 +4388,7 @@ function renderTasks(){
     if(!list.length&&p==='W')return '';
     return `<section class="tier ${cls}" data-drop="${p}">
       <h3 class="task-label">${TaskPlan.labels[p]}</h3>
-      ${list.map(x=>tierRow(execData().tasks[x.id])).join('')}
+      ${list.map((x,i)=>tierRow(execData().tasks[x.id],p==='P1'?i+1:0)).join('')}
     </section>`;
   };
   main.innerHTML=`<div class="view">
@@ -4422,7 +4436,7 @@ function wireTiers(){
   main.querySelectorAll('[data-tier]').forEach(b=>b.onclick=e=>{
     e.stopPropagation();const id=b.dataset.tier;const t=E.tasks[id];if(!t)return;
     const section=b.closest('.tier').dataset.drop;
-    t.manual=true;t.waiting=section==='P3';setPriority(id,{P1:'P2',P2:'P3',P3:'P3',W:'P1'}[section]);t.order=Date.now();touchTask(id);save();renderTasks();
+    t.planAt=Date.now();t.manual=true;t.waiting=section==='P3';setPriority(id,{P1:'P2',P2:'P3',P3:'P3',W:'P1'}[section]);t.order=Date.now();touchTask(id);save();renderTasks();
   });
   main.querySelectorAll('[data-sdone]').forEach(b=>b.onclick=e=>{
     e.stopPropagation();const t=E.tasks[b.dataset.sdone];if(!t)return;
@@ -4447,7 +4461,7 @@ function wireTiers(){
       const rows=[...sec.querySelectorAll('.tr')].filter(r=>r.dataset.id!==id);
       const at=rows.findIndex(r=>{const rect=r.getBoundingClientRect();return e.clientY<rect.top+rect.height/2;});
       const ids=rows.map(r=>r.dataset.id);ids.splice(at<0?ids.length:at,0,id);
-      ids.forEach((key,i)=>{const x=E.tasks[key];x.manual=true;x.order=i;setPriority(key,p==='W'?'P3':p);});
+      ids.forEach((key,i)=>{const x=E.tasks[key];x.planAt=Date.now();x.manual=true;x.order=i;setPriority(key,p==='W'?'P3':p);});
       save();renderTasks();
     });
   });
@@ -4480,7 +4494,7 @@ function openTaskSheet(id){
       </div>
     </div>`;
     const nm=el.querySelector('#ts-name');nm.oninput=()=>{const v=nm.value.trim();if(v){t.name=v.slice(0,500);touchTask(id);save();}};
-    el.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{t.manual=true;t.waiting=b.dataset.tp==='W';setPriority(id,t.waiting?'P3':b.dataset.tp);t.order=Date.now();save();draw();});
+    el.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{t.planAt=Date.now();t.manual=true;t.waiting=b.dataset.tp==='W';setPriority(id,t.waiting?'P3':b.dataset.tp);t.order=Date.now();save();draw();});
     el.querySelectorAll('[data-sin]').forEach(i=>{i.oninput=()=>{const st=t.steps.find(x=>x.id===i.dataset.sin);if(st){st.text=i.value.slice(0,200);save();}};i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el.querySelector('#ts-addstep').focus();}};});
     el.querySelectorAll('[data-stog]').forEach(b=>b.onclick=()=>{const st=t.steps.find(x=>x.id===b.dataset.stog);if(st){st.done=!st.done;save();draw();}});
     el.querySelectorAll('[data-sdel]').forEach(b=>b.onclick=()=>{t.steps=t.steps.filter(x=>x.id!==b.dataset.sdel);save();draw();});
@@ -7059,6 +7073,7 @@ async function drainInbox(opts){
         if(typeof st.project==='string'){const pj=st.project.trim();setTaskOutcome(t.id,!pj||/^none$/i.test(pj)?null:findOrMakeOutcome(pj,t.projectId).id);}
         if(st.next_action===true&&t.outcomeId)setNextAction(t.id);
         if(typeof st.today==='boolean')t.today=st.today;
+        if(typeof st.waiting==='boolean'||typeof st.duplicateOf==='string'||Number.isFinite(st.order))t.planAt=Date.now();
         if(typeof st.waiting==='boolean')t.waiting=st.waiting;
         if(typeof st.duplicateOf==='string'&&st.duplicateOf!==t.id)t.duplicateOf=st.duplicateOf;
         if(Number.isFinite(st.order))t.order=st.order;
@@ -7154,7 +7169,7 @@ async function drainInbox(opts){
     const del={};okIds.forEach(id=>{del[id]=firebase.firestore.FieldValue.delete();});
     await db.collection('poppy').doc(INBOX_DOC).update(del);
     if(!opts.fromPush)mirrorSoon();
-    if(checked)etToast(checked+' task'+(checked>1?'s':'')+' checked off');
+    if(checked)etToast('Tasks updated');
     if(journaled)etToast('Journal updated from '+((items.find(x=>x.kind==='journal')||{}).src||'your inbox'));
     if(added||checked||journaled||bumped){
       const typing=['INPUT','TEXTAREA'].includes(document.activeElement&&document.activeElement.tagName);
