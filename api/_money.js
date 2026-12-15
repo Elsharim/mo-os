@@ -1,3 +1,4 @@
+import {recordActivity,activitySummary} from './_activity.js';
 import {insights} from './_insights.js';
 import {claimToken,fetchAccounts,preview,mapRows,latestRows,ingest,summary} from './_bridge.js';
 import {withEvidence, identity, mergeAccounts, upsertSubscriptions, todayLA, day} from './_ledger.js';
@@ -95,6 +96,7 @@ export async function logMoney(a) {
     }
   }
   const accounts = mergeAccounts(previous,updates,date);
+  if(a.external_activity)recordActivity(s,updates,a.external_activity,date);
   if (!updates.length) throw new Error('Give at least one account with a balance.');
   // liabilities count against net worth
   const nw = accounts.reduce((t, x) => t + (x.type === 'credit' || x.type === 'loan' ? -Math.abs(x.cad) : x.cad), 0);
@@ -151,6 +153,7 @@ export async function moneySummary(days = 90, fullBank = false) {
     net_worth_cad: latest ? latest.net_worth_cad : null,
     change_30d_cad: latest && prevKey ? r2(latest.net_worth_cad - s.days[prevKey].net_worth_cad) : null,
     bank_feed:summary(s,fullBank),
+    external_activity:activitySummary(s,latest?.accounts||[],fullBank),
     insights:insights(s,latest?.accounts||[]),
     subscriptions: s.subscriptions || [],
     accounts: (latest?.accounts||[]).map(x=>({...x, source:x.source||'unknown',balance_date:x.balance_date||null,
