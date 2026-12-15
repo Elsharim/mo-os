@@ -62,3 +62,23 @@ test('encrypted setup, refresh, readback, revoked access and disconnect',async t
  await bankAction('disconnect');
  assert.equal((await moneySummary()).bank_feed.status,'off');
 });
+
+test('rolling reads stay within four weeks and preserve previous history and warnings',async t=>{
+ const start=Math.floor(Date.now()/1000);
+ t.mock.method(globalThis,'fetch',async url=>{
+   const since=Number(new URL(url).searchParams.get('start-date'));
+   assert.ok(since>=start-28*86400 && since<=Math.floor(Date.now()/1000)-28*86400);
+   return Response.json(data);
+ });
+ const s={days:{[today]:{accounts:[row,card]}},bank:{links}};
+ const earlier={...posted,id:'earlier',posted:now-40*86400};
+ ingest(s,{accounts:[{...item,transactions:[earlier]},data.accounts[1]],errors:['range warning']});
+ assert.equal(summary(s).status,'partial');
+ ingest(s,await fetchAccounts('https://fixture:password@bridge.simplefin.org/simplefin'));
+ assert.equal(summary(s).status,'connected');
+ assert.equal(summary(s).accounts[0].count,2);
+ for(const key of ['errlist','errors','errors-v2']){
+   ingest(s,{...data,[key]:['provider issue']});
+   assert.equal(summary(s).status,'partial');
+ }
+});

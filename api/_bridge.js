@@ -21,7 +21,8 @@ export async function fetchAccounts(access){
   const auth=Buffer.from(decodeURIComponent(u.username)+':'+decodeURIComponent(u.password)).toString('base64');
   u.username=u.password='';
   u.pathname='/simplefin/accounts';
-  u.searchParams.set('start-date',Math.floor(Date.now()/1000)-60*86400);
+  // Use overlapping four-week reads. Older posted rows remain in the local ledger.
+  u.searchParams.set('start-date',Math.floor(Date.now()/1000)-28*86400);
   const r=await fetch(u,{redirect:'error',cache:'no-store',headers:{authorization:'Basic '+auth},signal:AbortSignal.timeout(20000)});
   if(!r.ok)throw Error(r.status===403?'reconnect':'unavailable');
   const data=await r.json();
@@ -53,7 +54,7 @@ export function ingest(s,data,rates={CAD:1}){
   const tx=new Map((bank.posted||[]).filter(x=>x.posted*1000>now-400*86400000).map(x=>[x.key,x]));
   const updates=[];
   bank.gaps=[];
-  bank.warning=!!(data.errors?.length||data['errors-v2']?.length);
+  bank.warning=!!(data.errlist?.length||data.errors?.length||data['errors-v2']?.length);
   for(const m of bank.links){
     const a=data.accounts.find(a=>digest(String(a.id))===m.id);
     const old=previous.find(b=>identity(b)===m.target);
