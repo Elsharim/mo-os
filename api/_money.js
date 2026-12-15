@@ -53,6 +53,7 @@ async function fxToCad(s) {
   try {
     const r = await fetch('https://api.frankfurter.app/latest?from=CAD');
     const j = await r.json();
+    if (!j.rates?.USD) throw new Error('Missing USD rate');
     const rates = { CAD: 1 };
     for (const [c, v] of Object.entries(j.rates || {})) rates[c] = 1 / v;
     s.fx = { date: today, rates };
@@ -147,8 +148,10 @@ export async function moneySummary(days = 90, fullBank = false) {
   const burnFrom = set.monthly_burn_cad ? 'set' : spentMonths.length ? 'avg' : null;
   const prevKey = keys.filter((k) => k <= new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)).pop();
   const tax = taxPicture(s, byType.tax || 0);
+  if(fullBank) await fxToCad(s);
   return {
     tax,
+    fx: { date: s.fx?.date || null, rates: { ...FX_DEFAULT, ...(s.fx?.rates || {}) }, estimated: !s.fx?.rates?.USD },
     as_of: latestKey || null,
     net_worth_cad: latest ? latest.net_worth_cad : null,
     change_30d_cad: latest && prevKey ? r2(latest.net_worth_cad - s.days[prevKey].net_worth_cad) : null,

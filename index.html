@@ -3443,7 +3443,7 @@
 .tk-layout .tier:has(.task-label:only-child) .task-label{opacity:.55;font-size:14px}
 @media(max-width:980px){.tk-layout{grid-template-columns:minmax(0,1fr);gap:12px}}
 @media(max-width:600px){.tk-layout .tier{padding-inline:9px}.tk-layout .tier .tr{gap:9px}.tk-summary{font-size:12px}.tk-meter{width:50px}.tk-layout .tr-name{font-size:14px}.tk-layout .ti1 .tr:first-of-type{padding:15px 9px}}
-</style></head>
+</style><link rel="stylesheet" href="/dashboard.css"></head>
 <body>
 <div class="shell">
   <nav class="rail">
@@ -3459,7 +3459,7 @@
     <div class="rail-scroll">
       <div class="rail-group">
         <div class="rail-label">Day</div>
-        <button class="navbtn active" data-view="morning" data-label="Morning" title="Morning"><span class="navico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.25"/><path d="M12 3.4v2.1M12 18.5v2.1M3.4 12h2.1M18.5 12h2.1M5.9 5.9l1.5 1.5M16.6 16.6l1.5 1.5M18.1 5.9l-1.5 1.5M7.4 16.6L5.9 18.1"/></svg></span><span class="navlbl">Morning</span></button>
+        <button class="navbtn active" data-view="morning" data-label="Morning" title="Morning"><span class="navico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.25"/><path d="M12 3.4v2.1M12 18.5v2.1M3.4 12h2.1M18.5 12h2.1M5.9 5.9l1.5 1.5M16.6 16.6l1.5 1.5M18.1 5.9l-1.5 1.5M7.4 16.6L5.9 18.1"/></svg></span><span class="navlbl">Morning Formula</span></button>
         <button class="navbtn" data-view="daily" data-label="Week" title="Week"><span class="navico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M8.2 12.2l2.5 2.5 5.2-5.4"/></svg></span><span class="navlbl">Week</span></button>
         <button class="navbtn" data-view="tasks" data-label="Tasks" title="Tasks"><span class="navico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 7h9.2M10 12h9.2M10 17h9.2"/><path d="M4.4 7.2l1.3 1.3 2.2-2.3M4.4 12.2l1.3 1.3 2.2-2.3M4.4 17.2l1.3 1.3 2.2-2.3"/></svg></span><span class="navlbl">Tasks</span></button>
       </div>
@@ -4011,17 +4011,9 @@ function weekLabel(startK){const end=addDays(startK,6);const s=startK.split('-')
 function htTime(ts){const d=new Date(ts);const now=new Date();const sameDay=d.toDateString()===now.toDateString();const t=d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});return sameDay?('Today · '+t):d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' · '+t;}
 
 const main=document.getElementById('main');
-function render(){({morning:renderMorning,daily:renderDaily,tasks:renderTasks,journal:renderJournal,body:renderBody,money:renderMoney}[currentView]||renderMorning)();topbar();if(currentView==='morning')paintToday();}
+function render(){document.body.dataset.page=currentView;({morning:renderMorning,daily:renderDaily,tasks:renderTasks,journal:renderJournal,body:renderBody,money:renderMoney}[currentView]||renderMorning)();topbar();if(currentView==='morning')paintToday();}
 function topbar(){
-  const n=S.name?.trim();
-  const fg=featuredGoal();
-  const cd=goalDays(fg);
-  const goalChip=(false&&fg&&cd!==null&&cd>=0)
-    ?`<span class="goal-chip" title="${esc(fg.text)}"><b>${cd}</b><span>days · ${esc(clip(fg.text,28))}</span></span>`
-    :'';
-  document.getElementById('greet').innerHTML=
-    `<span class="greet-hey">Hey${n?', '+esc(n):''}</span>`+
-    goalChip;
+  document.getElementById('greet').textContent=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
 }
 
 let _ringSeq=0;
@@ -4427,7 +4419,7 @@ function tierRow(t,rank){
       <div class="tr-name"><span>${esc([project,t.name].filter(Boolean).join(" · "))}</span>${tkWhen(t)}</div>
       ${first?`<div class="tr-step"><button class="tr-sbox" data-sdone="${t.id}" data-sid="${first.id}" title="Step done"></button><span class="tr-stxt">${esc(first.text)}</span>${os.length>1?`<span class="tr-more-steps">+${os.length-1}</span>`:''}</div>`:''}
     </div>
-    <button class="tr-dot" data-tier="${t.id}" title="Tap to change colour"></button>
+    <button class="tr-dot" data-tier="${t.id}" title="Change priority"></button>
   </div>`;
 }
 function dayPlan(events){
@@ -4881,7 +4873,7 @@ function renderJournal(){
     <button class="jr-write-cta" id="jr-open-writer">
       <span class="jwc-cap">Today</span>
       <span class="jwc-date">${activeK?(entry.title?esc(entry.title):longDate(tk)):'Start a new entry'}</span>
-      <span class="jwc-hint">${activeK?(words?words+' words · keep going →':'start writing →'):'open the page →'}</span>
+      <span class="jwc-hint">${activeK?(words?words+' words · Continue →':'Write →'):'→'}</span>
     </button>
     <div class="sect" style="margin-top:26px">
       <div class="sect-head">
@@ -5636,7 +5628,8 @@ const MANIFEST_QUOTES=[
 ];
 let tranceTimer=null,tranceIdx=0;
 function openGoalTrance(){
-  const g=featuredGoal();if(!g)return;
+  const g=featuredGoal()||(northStar()?{text:northStar(),label:'North Star'}:null);
+  if(!g){jrTab='goals';currentView='journal';setActiveNav(currentView);render();return;}
   const old=document.getElementById('trance');if(old)old.remove();
   const cd=goalDays(g);
   const pool=MANIFEST_QUOTES.slice();
@@ -5700,29 +5693,51 @@ function listSlides(key){
 function flowSlides(){
   return [...visionSlides(),...listSlides('affirmations'),...listSlides('kickstarters'),...listSlides('reminders')];
 }
-function openSlides(slides,i){
+function heroBlock(){
+ const goal=featuredGoal(),p=goal&&goal.text?goal.text:northStar()
+ return `<div class="startgrid"><button class="summit" id="mo-goal-card"><span>${esc(goal?.text?goal.label:'North Star')}</span><strong>${esc(p||'Set a goal')}</strong><span><svg class="lucide lucide-play" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" > <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /> </svg>  ${p?"Visualize":"Open goals"}</span></button>
+ <div class="launchpad"><img src="/morpheus.jpg" alt=""><span>Morpheus</span><button data-launch="journal"><svg class="lucide lucide-book-open" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 5v16" /> <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" /> </svg> Journal<svg class="lucide lucide-arrow-up-right" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" > <path d="M7 7h10v10" /> <path d="M7 17 17 7" /> </svg> </button><button data-launch="goals"><svg class="lucide lucide-target" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" > <circle cx="12" cy="12" r="10" /> <circle cx="12" cy="12" r="6" /> <circle cx="12" cy="12" r="2" /> </svg> Goals<svg class="lucide lucide-arrow-up-right" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" > <path d="M7 7h10v10" /> <path d="M7 17 17 7" /> </svg> </button><button data-launch="board"><svg class="lucide lucide-images" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" > <path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16" /> <path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2" /> <circle cx="13" cy="7" r="1" fill="currentColor" /> <rect x="8" y="2" width="14" height="14" rx="2" /> </svg> Vision Board<svg class="lucide lucide-arrow-down" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 5v14" /> <path d="m19 12-7 7-7-7" /> </svg> </button></div></div>`
+}
+let vmPaused=false, vmDwell=8000, vmOrigin=null
+function vmPlayback(){
+ const el=document.querySelector('#vision-modal .vm-toggle');if(!el)return;
+ clearTimeout(slideTimer);
+ el.innerHTML=vmPaused?'<svg class="lucide lucide-play" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /> </svg> ':'<svg class="lucide lucide-pause" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect x="14" y="3" width="5" height="18" rx="1" /> <rect x="5" y="3" width="5" height="18" rx="1" /> </svg> ';
+ el.setAttribute('aria-label',vmPaused?'Play':'Pause')
+ const vid=document.querySelector('#vision-modal video');
+ if(vid){if(vmPaused)vid.pause();else if(vid.src)vid.play().catch(()=>{});}
+ if(!vmPaused)slideTimer=setTimeout(()=>slideGo(1),vmDwell)
+}
+function openSlides(slides,i,paused=false){
+  vmPaused=paused;vmOrigin=document.activeElement;
+
   if(!slides||!slides.length)return;
   slideDeck=slides;slideIdx=Math.max(0,Math.min(i||0,slides.length-1));
   const old=document.getElementById('vision-modal');if(old)old.remove();
   const el=document.createElement('div');
-  el.id='vision-modal';
+  el.id='vision-modal';el.setAttribute('role','dialog');el.setAttribute('aria-label','Morning Flow');el.setAttribute('aria-modal','true')
   el.innerHTML=`
     <div class="vm-stage"></div>
     <div class="vm-scrim"></div>
     <div class="vm-cap"></div>
     <div class="vm-goal"></div>
     <div class="vm-music">
-      <button class="vm-music-btn ${musicOn?'on':''}" id="vm-music-btn" title="Music">♪</button>
+      <button class="vm-music-btn ${musicOn?'on':''}" id="vm-music-btn" title="Music"><svg class="lucide lucide-music-2" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m19 6-5.2-3.9a.5.5 0 0 0-.8.4V18" /> <circle cx="9" cy="18" r="4" /> </svg>  Music</button>
       <div class="vm-tracks">${MUSIC_TRACKS.map((t,i)=>`<button class="vm-track ${musicOn&&i===musicIdx?'on':''}" data-vm-track="${i}">${esc(t.name)}</button>`).join('')}
         <div class="vm-vol"><input type="range" min="0" max="100" value="${musicVol}" id="vm-vol"></div>
       </div>
     </div>
-    <button class="vm-x" title="Close">×</button>
-    <button class="vm-nav vm-prev">‹</button>
-    <button class="vm-nav vm-next">›</button>
-    <div class="vm-dots"></div>`;
+    <button class="vm-x" title="Close" aria-label="Close"><svg class="lucide lucide-x" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M18 6 6 18" /> <path d="m6 6 12 12" /> </svg> </button>
+    <div class="vm-controls"><div class="vm-transport">
+      <button class="vm-nav vm-prev" aria-label="Previous"><svg class="lucide lucide-chevron-left" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m15 18-6-6 6-6" /> </svg> </button>
+      <button class="vm-toggle" aria-label="Play"></button>
+      <button class="vm-nav vm-next" aria-label="Next"><svg class="lucide lucide-chevron-right" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m9 18 6-6-6-6" /> </svg> </button>
+    </div><div class="vm-meter"><output></output><div class="vm-dots"></div><b></b></div></div>`;
   document.body.appendChild(el);
-  try{if(el.requestFullscreen)el.requestFullscreen().catch(()=>{});}catch(e){}
+  if(!paused)try{if(el.requestFullscreen)el.requestFullscreen().catch(()=>{});}catch(e){}
+  el.querySelector('.vm-toggle').onclick=()=>{vmPaused=!vmPaused;vmPlayback()}
+  el.querySelector('.vm-dots').onclick=e=>{const btn=e.target.closest('[data-slide]');if(btn){slideIdx=+btn.dataset.slide;slideShow()}}
+  el.querySelector('.vm-toggle').focus({preventScroll:true})
   el.querySelector('.vm-x').onclick=closeVision;
   el.querySelector('#vm-music-btn').onclick=e=>{e.stopPropagation();el.querySelector('.vm-music').classList.toggle('open');};
   el.querySelectorAll('[data-vm-track]').forEach(b=>b.onclick=e=>{e.stopPropagation();const i=+b.dataset.vmTrack;if(musicOn&&i===musicIdx)stopMusic();else playTrack(i);});
@@ -5735,14 +5750,16 @@ function openSlides(slides,i){
 }
 function vmKeys(e){
   if(e.key==='Escape')closeVision();
-  if(e.key==='ArrowRight'||e.key===' ')slideGo(1);
+  if(e.target.matches('input'))return;
+  if(e.key===' '){e.preventDefault();vmPaused=!vmPaused;vmPlayback()}
+  if(e.key==='ArrowRight')slideGo(1);
   if(e.key==='ArrowLeft')slideGo(-1);
 }
 function slideGo(d){if(!slideDeck.length){closeVision();return;}slideIdx=(slideIdx+d+slideDeck.length)%slideDeck.length;slideShow();}
 function slideShow(){
   const el=document.getElementById('vision-modal');if(!el)return;
   const s=slideDeck[slideIdx];if(!s){closeVision();return;}
-  const stage=el.querySelector('.vm-stage');
+  el.classList.toggle('reading',!s.img&&!s.vidItem);const stage=el.querySelector('.vm-stage');
   const cap=el.querySelector('.vm-cap');
   let dwell=8000;
   if(s.vidItem){
@@ -5753,8 +5770,8 @@ function slideShow(){
     videoURL(s.vidItem).then(u=>{
       if(slideIdx!==myIdx||!u)return;
       const ve=stage.querySelector('video');if(!ve)return;
-      ve.onloadedmetadata=()=>{if(slideIdx!==myIdx)return;clearTimeout(slideTimer);slideTimer=setTimeout(()=>slideGo(1),Math.min(45000,Math.max(8000,(ve.duration||8)*1000)));};
-      ve.src=u;ve.play().catch(()=>{});
+      ve.onloadedmetadata=()=>{if(slideIdx!==myIdx)return;vmDwell=Math.min(45000,Math.max(8000,(ve.duration||8)*1000));vmPlayback();};
+      ve.src=u;ve.autoplay=!vmPaused;vmPlayback();
     }).catch(()=>{});
   }else if(s.img){
     stage.innerHTML=`<img src="${esc(s.img)}" class="vm-bg" alt="" draggable="false" referrerpolicy="no-referrer"><img src="${esc(s.img)}" referrerpolicy="no-referrer" class="vm-img kb${slideIdx%2}" alt="" draggable="false">`;
@@ -5762,27 +5779,28 @@ function slideShow(){
     cap.textContent=s.text||'';
   }else{
     const words=(s.text||'').split(/\s+/).filter(Boolean);
-    stage.innerHTML=`<div class="vm-textslide" style="--sc:${s.color}">
-      <span class="vm-slide-label">${esc(s.label)}</span>
-      <div class="vm-words">${words.map((w,i)=>`<span style="animation-delay:${120+i*80}ms">${esc(w)}</span>`).join(' ')}</div>
-    </div>`;
+    const line=s.text||'',split=line.match(/^(.{12,48},)\s+(.{10,44})$/)
+    stage.innerHTML=`<div class="vm-textslide"><div class="vm-slide-label">${esc(s.label)}</div>
+      <div class="vm-words ${line.length>90?'long':''}" aria-live="polite">${split?esc(split[1])+' <em>'+esc(split[2])+'</em>':esc(line)}</div></div>`;
     cap.textContent='';
     dwell=Math.min(14000,Math.max(5200,2800+words.length*380));
   }
   const fg=featuredGoal();
   const cd=goalDays(fg);
   el.querySelector('.vm-goal').innerHTML=fg?(esc(fg.text)+(cd!==null&&cd>=0?` <span class="vm-goal-d">${cd} days</span>`:'')):'';
-  el.querySelector('.vm-dots').innerHTML=slideDeck.map((x,i)=>`<span class="${i===slideIdx?'on':''}"></span>`).join('');
+  el.querySelector('.vm-meter output').textContent=pad(slideIdx+1)
+  el.querySelector('.vm-meter b').textContent=pad(slideDeck.length)
+  el.querySelector('.vm-dots').innerHTML=slideDeck.map((x,i)=>`<button aria-label="Slide ${i+1}" data-slide="${i}" class="${i===slideIdx?'on':i<slideIdx?'seen':''}"></button>`).join('')
   const nxt=slideDeck[(slideIdx+1)%slideDeck.length];
   if(nxt&&nxt.img){const im=new Image();im.src=nxt.img;}
   if(nxt&&nxt.vidItem)videoURL(nxt.vidItem).catch(()=>{});
   clearTimeout(slideTimer);
-  slideTimer=setTimeout(()=>slideGo(1),dwell);
+  vmDwell=dwell;vmPlayback();
 }
 function closeVision(){
   clearTimeout(slideTimer);slideTimer=null;
   document.removeEventListener('keydown',vmKeys);
-  const el=document.getElementById('vision-modal');if(el)el.remove();
+  const el=document.getElementById('vision-modal');if(el)el.remove();vmOrigin?.focus?.({preventScroll:true});
   if(document.fullscreenElement){try{document.exitFullscreen().catch(()=>{});}catch(e){}}
 }
 
@@ -5794,34 +5812,20 @@ function renderMorning(){
   const g=S.goals||(S.goals={ninetyDay:"",targetDate:"",buyBox:"",big:[]});
   const cd=g.targetDate?daysUntil(g.targetDate):null;
   main.innerHTML=`<div class="view">
-    <div class="head">
+    <div class="head sunrise">
       <div><h2 class="sec">${greetWord}${name?', '+esc(name):''}</h2></div>
       <div style="display:flex;gap:8px">
         <button class="btn ${moEdit?'solid':'iconbtn'}" id="mo-edit" title="Edit">${moEdit?'Done editing':'✎'}</button>
         ${!moEdit?`<button class="btn iconbtn mo-music-btn ${musicPlaying()?'on':''}" id="mo-music" title="Music">♪</button>`:''}
-        ${!moEdit?'<button class="btn" id="mo-flow">▶ Morning flow</button>':''}
-        <button class="btn solid" id="mo-start">${hour>=17?'Review tasks':'Start the day'} →</button>
+        ${!moEdit?'<button class="btn" id="mo-flow"><svg class="lucide lucide-play" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" > <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /> </svg>  Morning flow</button>':''}
+        <button class="btn solid" id="mo-start">${hour>=17?'Review tasks':'Start the day'} <svg class="lucide lucide-arrow-right" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" > <path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /> </svg> </button>
       </div>
     </div>
 
-    ${(()=>{
-      const feat=featuredGoal();
-      if(!feat)return `<div class="card mo-goal" style="margin-bottom:16px"><h3>Goals</h3><div class="empty">Set them in Journal → Goals.</div></div>`;
-      const fcd=goalDays(feat),fpct=goalPct(feat);
-      return `<div class="card mo-goal mo-goal-live" id="mo-goal-card" style="margin-bottom:16px">
-        <div class="mo-goal-row">
-          <div class="mo-goal-text"><span class="mo-goal-cap">${esc(feat.label||'Goal')} <span class="mo-goal-tap">tap to manifest</span></span><div class="mo-goal-big">${esc(feat.text)}</div></div>
-          ${fcd!==null?`<div class="mo-goal-cd">
-            <b>${fcd>=0?fcd:0}</b><span>${fcd>=0?'Days left':'Past target'}</span>
-            ${fpct!==null?`<div class="mo-goal-track"><div class="mo-goal-fill" style="width:${fpct}%"></div></div>`:''}
-          </div>`:''}
-        </div>
-      </div>`;
-    })()}
-
+    ${heroBlock()}
     ${moEdit?'':'<div id="today-slot"></div>'}
 
-    <div class="card mo-vision" style="margin-bottom:16px">
+    <div id="board" class="card mo-vision" style="margin-bottom:16px">
       <h3>Vision board${moEdit?' <span class="h3sub">add image links or notes</span>':(m.vision.length?' <button class="btn btn-sm" id="mo-vision-play">▶ Vision mode</button>':'')}</h3>
       ${m.vision.length?`<div class="vboard">${m.vision.map(v=>moVisionCard(v)).join('')}</div>`:`<div class="empty">${moEdit?'Add a tile below.':'Turn on Edit to build your vision board.'}</div>`}
       ${moEdit?`<div class="addrow" style="margin-top:16px"><input id="mo-vtext" placeholder="Caption / the dream in words"><input id="mo-vimg" placeholder="Image link (optional)" style="flex:1.2"><button class="btn" id="mo-vupload">📷 Photo</button><button class="btn" id="mo-vvideo">🎬 Video</button><button class="btn solid" id="mo-vadd">Add tile</button></div>`:''}
@@ -5897,6 +5901,11 @@ function renderMorning(){
   if(vplay)vplay.onclick=()=>openSlides(visionSlides(),0);
   const mus=document.getElementById('mo-music');
   if(mus)mus.onclick=e=>{e.stopPropagation();openMusicPanel(mus);};
+  main.querySelectorAll('[data-launch]').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.launch;
+    if(k==='board'){document.getElementById('board')?.scrollIntoView({behavior:'smooth'});return;}
+    jrTab=k==='goals'?'goals':'daily';currentView='journal';setActiveNav(currentView);render();
+  });
   const gcard=document.getElementById('mo-goal-card');
   if(gcard)gcard.onclick=e=>{if(e.target.closest('.mo-goal-mini'))return;openGoalTrance();};
   const flow=document.getElementById('mo-flow');
@@ -6260,19 +6269,19 @@ function todayCard(d){
     `<div class="ts ${recClass(rec)}"><div class="ts-k">Recovery</div><div class="ts-v">${rec!=null?rec+'<small>%</small>':'·'}</div><div class="ts-s">${rec!=null?(d.hrv?'HRV '+d.hrv:'')+(d.rhr?' · resting HR '+d.rhr:''):'Waiting on Whoop'}</div></div>`,
     `<div class="ts"><div class="ts-k">Food</div><div class="ts-v">${f?nf(eaten)+'<small>/ '+nf(tc)+'</small>':'·'}</div><div class="ts-s">${f?prot+' / '+tp+'g protein'+(plan&&plan.base_target?' · base '+nf(plan.base_target):'')+(plan&&plan.provisional?' · provisional':'')+(plan&&plan.estimated?' · estimate':''):''}</div>${f?`<div class="ts-bar"><b style="width:${Math.min(100,Math.round((eaten||0)/(tc||1)*100))}%"></b></div>`:''}</div>`,
     (()=>{const w=d&&d.calls,t=w&&w.today,wk=w&&w.week;
-      const main=t?t.showed+'<small>'+(t.showed===1?'call':'calls')+' taken</small>':(cal?cal.events.length+'<small>today</small>':'·');
-      const sub=t?'of '+t.booked+' booked'+(wk&&wk.showed?' · '+wk.showed+' this week':''):(cal?(up[0]?'Next '+fmt12(up[0].start):(cal.events.length?'All done':'None booked')):'Calendar not linked yet');
-      return `<div class="ts"><div class="ts-k">${t?'Calls':'Calendar'}</div><div class="ts-v">${main}</div><div class="ts-s">${sub}</div></div>`;})()
+      const main=t?String(t.showed):(cal?cal.events.length+'<small>today</small>':'·');
+      const sub=t?''+t.booked+' booked'+(wk&&wk.showed?' · '+wk.showed+' this week':''):(cal?(up[0]?'Next '+fmt12(up[0].start):(cal.events.length?'All done':'None booked')):'Calendar not linked yet');
+      return `<div class="ts"><div class="ts-k">${t?'Calls taken':'Calendar'}</div><div class="ts-v">${main}</div><div class="ts-s">${sub}</div></div>`;})()
   ].join('');
   const sched=cal&&cal.events.length
     ?cal.events.slice(0,7).map(e=>`<div class="sch ${e.past?'past':''} ${up[0]===e?'next':''}"><span class="sch-t">${fmt12(e.start)}</span><span class="sch-n">${esc(e.title)}</span>${up[0]===e?'<span class="sch-b">next</span>':''}</div>`).join('')+(cal.events.length>7?`<div class="tday-empty">+${cal.events.length-7} more</div>`:'')
     :`<div class="tday-empty">${cal?'Nothing booked today.':'Your calls show up here once the calendar is linked.'}</div>`;
   const nowItems=dayPlan(cal?.events).P1.slice(0,3);
   const top=nowItems.length
-    ?nowItems.map(t=>`<div class="t3" data-now="${t.id}"><i></i><span>${esc(t.name)}</span></div>`).join('')
+    ?nowItems.map(t=>`<div class="t3" tabindex="0" role="button" data-now="${t.id}"><i></i><span>${esc(t.name)}</span></div>`).join('')
     :`<div class="tday-empty">Nothing in Now. <a class="link" id="now-pick" style="color:var(--accent);cursor:pointer">Open Tasks</a></div>`;
   return `<div class="card tday">
-    <div class="tday-date">${dateStr}</div>
+    <div hidden class="tday-date">${dateStr}</div>
     <div class="tday-stats">${stats}</div>
     <div class="tday-cols">
       <div><div class="tday-cap"><span>Schedule</span></div>${sched}</div>
@@ -6280,6 +6289,7 @@ function todayCard(d){
     </div>
   </div>`;
 }
+document.addEventListener('keydown',e=>{if(e.target.matches?.('.t3')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.click();}});
 async function paintToday(){
   if(!document.getElementById('today-slot'))return;
   const draw=(d)=>{
@@ -6368,9 +6378,9 @@ function renderDaily(){
     const pay=wk.pay&&(weekOffset?wk.pay.last_week:wk.pay.this_week);
     const num=(cap,big,sub,tone)=>`<div class="wk-num ${tone||''}"><div class="wk-cap">${cap}</div><div class="wk-big">${big}</div><div class="wk-sub">${sub}</div></div>`;
     const nums=`<div class="wk-nums">
-      ${num('Money',pay&&!pay.error?'$'+nf(pay.total):'·',pay&&!pay.error?`$${nf(Math.round(pay.commission))} comms + $${nf(pay.base)} base`:'tracker not reachable','money')}
-      ${num('Calls taken',String(calls),booked?`of ${booked} booked`:'this week','calls')}
-      ${num('Gym',`${gym}<small>/${T.workouts_per_week||5}</small>`,gym>=(T.workouts_per_week||5)?'week done 🔥':`${(T.workouts_per_week||5)-gym} to go`,'gym')}
+      ${num('Earnings',pay&&!pay.error?'$'+nf(pay.total):'·',pay&&!pay.error?`$${nf(Math.round(pay.commission))} comms + $${nf(pay.base)} base`:'tracker not reachable','money')}
+      ${num('Calls taken',String(calls),booked?`${booked} booked`:(weekOffset?'Last week':'This week'),'calls')}
+      ${num('Gym',`${gym}<small>/${T.workouts_per_week||5}</small>`,gym>=(T.workouts_per_week||5)?'Goal reached':`${(T.workouts_per_week||5)-gym} to go`,'gym')}
       ${num('Calorie days',`${cal}<small>/7</small>`,`${past.length} day${past.length===1?'':'s'} in`,'food')}
       ${num('Avg weight',ws.length?r1(avg(ws))+'<small> lbs</small>':'·',ws.length?`${ws.length} weigh-in${ws.length===1?'':'s'}`:'no weigh-ins yet','weight')}
     </div>`;
@@ -6385,7 +6395,8 @@ function renderDaily(){
       return `<div class="wk-row h-${h.id}"><span class="wk-lbl">${h.label}<small>${h.from}</small></span>${cells}<b class="${n>=h.target?'ok':''}">${n}<small>/${h.target}</small></b></div>`;
     }).join('');
     el.innerHTML=`${nums}<div class="card wk-grid">${head}${rows}</div>
-      <div class="wk-foot">Everything here fills itself. Supplements tick when you tell the Food bot, or tap a day. Your full list of disciplines is the pinned note "My disciplines" in Journal.</div>`;
+      <div class="wk-foot"><button id="week-notes">Journal · My disciplines ↗</button></div>`;
+    el.querySelector('#week-notes').onclick=()=>{jrTab='notes';currentView='journal';setActiveNav(currentView);render();};
     el.querySelectorAll('.c.tap').forEach(c=>c.onclick=()=>{const k=c.dataset.k;const r=dayRec(k);if(r.disc.supplements)delete r.disc.supplements;else r.disc.supplements=true;save();paint(wk);});
   };
   paint(_wk);
@@ -6393,9 +6404,9 @@ function renderDaily(){
 }
 /* BODY page: Overview, Sleep, Training, Food, Weight, with a Week / Month / 3 Months / Year range */
 let bodyTab=(()=>{try{return localStorage.getItem('os:bodyTab')||'overview';}catch(_){return 'overview';}})();
-let bodyRange=(()=>{try{return localStorage.getItem('os:bodyRange')||'month';}catch(_){return 'month';}})();
+let bodyRange=(()=>{try{return localStorage.getItem('os:bodyRange')||'week';}catch(_){return 'month';}})();
 let liftSel=null;
-const RANGES={today:{days:1,by:'day',label:'today'},week:{days:7,by:'day',label:'this week'},month:{days:30,by:'day',label:'last 30 days'},'3mo':{days:91,by:'week',label:'last 3 months'},year:{days:365,by:'month',label:'last year'}};
+const RANGES={today:{days:1,by:'day',label:'today'},week:{days:7,by:'day',label:'this week'},month:{days:30,by:'day',label:'last 30 days'},'3mo':{days:91,by:'week',label:'last 3 months'},year:{days:365,by:'month',label:'last 12 months'}};
 /* the window each range covers: Week is the calendar week (Mon to Sun), the rest end today */
 function rangeStart(){return bodyRange==='today'?todayKey():bodyRange==='week'?weekStart():since(rangeDays());}
 function rangeEnd(){return bodyRange==='week'?addD(weekStart(),6):todayKey();}
@@ -6420,13 +6431,13 @@ function goalCard(cap,val,target,unit,sub,color){
 }
 const per=()=>RANGES[bodyRange].label;
 const perSleep=()=>bodyRange==='today'?'last night':per();
-function periodLine(){const t=todayKey();if(bodyRange==='today')return 'Today, '+dayLbl(t)+' '+dateLbl(t);if(bodyRange==='week')return 'This week · Mon '+dateLbl(rangeStart())+' to Sun '+dateLbl(rangeEnd());return (bodyRange==='month'?'Last 30 days':bodyRange==='3mo'?'Last 3 months':'Last year')+' · '+dateLbl(rangeStart())+' to today';}
+function periodLine(){const t=todayKey();if(bodyRange==='year')return 'Last 12 months · '+dateLbl(rangeStart())+', '+rangeStart().slice(0,4)+' – '+dateLbl(t)+', '+t.slice(0,4);if(bodyRange==='today')return 'Today · '+dateLbl(t);if(bodyRange==='week')return 'This week · Mon '+dateLbl(rangeStart())+' to Sun '+dateLbl(rangeEnd());return (bodyRange==='month'?'Last 30 days':bodyRange==='3mo'?'Last 3 months':'Last 12 months')+' · '+dateLbl(rangeStart())+' – '+dateLbl(t);}
 const ifCharts=h=>bodyRange==='today'?'':h;
 function targetsOf(d){const t=Object.assign({calories:3000,protein:150,workouts_per_week:5,goal_weight_lb:170,start_weight_lb:145,weekly_gain_lb:0.4,tracking_since:'2026-10-09'},d.targets||{});if(t.weekly_calories==null)t.weekly_calories=Math.round(t.calories)*7;return t;}
 /* gym, food and weight only count from the day Mo started tracking properly */
 let _trackFrom='2026-10-09';
 const trackFrom=()=>_trackFrom>rangeStart()?_trackFrom:rangeStart();
-const tracked=k=>k>=trackFrom();
+const tracked=k=>k>=trackFrom()&&k<=todayKey();
 const trackedDays=()=>Math.max(1,Math.round((new Date(todayKey()+'T12:00')-new Date(trackFrom()+'T12:00'))/864e5)+1);
 const trackedWeeks=()=>Math.max(1,trackedDays()/7);
 const sinceNote=()=>_trackFrom>rangeStart()?'since '+dateLbl(_trackFrom):RANGES[bodyRange].label;
@@ -6535,7 +6546,7 @@ function weightPts(d){const w=(d.weights||[]).filter(x=>inRange(x.date));
 function heroRing(val,target,color,label,unit,tab,sub){
   const pct=target?Math.min(1,(val||0)/target):0,R=46,C=2*Math.PI*R;
   return `<div class="fd-ring ${tab?'click':''}" ${tab?`data-gotab="${tab}"`:''}><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${R}" class="bg"/><circle cx="60" cy="60" r="${R}" class="fg" style="stroke:${color};stroke-dasharray:${C};stroke-dashoffset:${C*(1-pct)}"/></svg>
-    <div class="fd-ring-in"><b>${val==null?'·':(typeof val==='number'&&val<20&&val%1?r1(val):nf(Math.round(val)))}</b><span>${target?'of '+nf(target)+(unit||''):(unit||'')}</span></div><div class="fd-ring-l">${label}${sub?`<small>${sub}</small>`:''}</div></div>`;
+    <div class="fd-ring-in"><b>${val==null?'—':(typeof val==='number'&&(val<20||unit==='lbs')&&val%1?r1(val):nf(Math.round(val)))}</b><span>${val==null?'':target?'of '+nf(target)+(unit==='lbs'?' lbs':unit||''):(unit||'')}</span></div><div class="fd-ring-l">${label}${sub?`<small>${sub}</small>`:''}</div></div>`;
 }
 const fact=(k,v,sub)=>`<div class="bd-fact"><span>${k}</span><b>${v==null||v===''?'·':v}</b>${sub?`<i>${sub}</i>`:''}</div>`;
 const bdHero=(rings,side)=>`<div class="card fd-hero bd-hero"><div class="fd-rings">${rings.join('')}</div><div class="fd-side"><div class="bd-facts">${side.join('')}</div></div></div>`;
@@ -6545,10 +6556,10 @@ function bodyOverview(d){
   const sl=(d.sleep||[]).filter(x=>inRange(x.date)),fdAll=(d.food||[]).filter(x=>tracked(x.date)),ws=(d.workouts||[]);
   // averages use finished days; today only counts when it is the only day
   const fdFull=fdAll.filter(x=>x.date<todayKey()),fd=isWindow()&&fdFull.length?fdFull:fdAll;
-  const wkStart=weekStart(),thisWeek=ws.filter(w=>w.date>=wkStart).length,inRangeWs=ws.filter(w=>tracked(w.date)).length;
-  const gymAvg=r1(ws.filter(w=>tracked(w.date)).length/trackedWeeks());
+  const wkStart=weekStart(),thisWeek=new Set(ws.filter(w=>w.date>=wkStart&&w.date<=todayKey()).map(w=>w.date)).size,inRangeWs=ws.filter(w=>tracked(w.date)).length;
+  const gymAvg=r1(new Set(ws.filter(w=>tracked(w.date)).map(w=>w.date)).size/trackedWeeks());
   const longRange=bodyRange!=='today'&&bodyRange!=='week';
-  const w=d.weights||[],wNow=w.length?w[w.length-1].lb:null,wr=w.filter(x=>inRange(x.date));
+  const w=(d.weights||[]).filter(x=>x.from!=='whoop'),wr=w.filter(x=>inRange(x.date)),wNow=wr.length?r1(avg(wr.map(x=>x.lb))):null;
   const wDelta=wr.length>=2?r1(wr[wr.length-1].lb-wr[0].lb):null;
   const pt=d.food_plan&&d.food_plan.today;
   const calCard=bodyRange==='today'&&pt
@@ -6564,12 +6575,12 @@ function bodyOverview(d){
   const slVal=sl.length?r1(avg(sl.map(x=>x.hours))):null;
   const gymDone=ws.some(w=>w.date===todayKey());
   return bdHero([
-      bodyRange==='today'?heroRing(gymDone?1:0,1,'var(--good)','Gym','','training',gymDone?'done today':'not yet'):longRange?heroRing(gymAvg,T.workouts_per_week,'var(--good)','Gym','','training','a week, avg'):heroRing(thisWeek,T.workouts_per_week,'var(--good)','Gym','','training','this week'),
+      bodyRange==='today'?heroRing(gymDone?1:0,1,'var(--good)','Gym','','training',gymDone?'Completed':'Today'):longRange?heroRing(gymAvg,T.workouts_per_week,'var(--good)','Gym','','training','Avg per week'):heroRing(thisWeek,T.workouts_per_week,'var(--good)','Gym','','training','this week'),
       heroRing(calVal,calTgt,'var(--accent)','Calories','','food',bodyRange==='today'?'today':'avg per day'+(fd.length?', '+fd.length+' day'+(fd.length===1?'':'s'):'')),
       heroRing(proVal,T.protein,'var(--teal)','Protein','g','food',bodyRange==='today'?'today':'avg per day'),
       heroRing(slVal,8,'var(--gold)','Sleep','h','sleep',bodyRange==='today'?'last night':'avg per night')
     ],[
-      fact('Weight',wNow!=null?wNow+' lbs':null,wDelta!=null?(wDelta>0?'+':'')+wDelta+' lbs '+per():wNow!=null?r1(T.goal_weight_lb-wNow)+' to '+T.goal_weight_lb:'send Grok a weigh-in'),
+      fact(bodyRange==='today'?'Weight':'Avg weight',wNow!=null?wNow+' lbs':null,wDelta!=null?(wDelta>0?'+':'')+wDelta+' lbs '+per():wNow!=null?r1(T.goal_weight_lb-wNow)+' to '+T.goal_weight_lb:'No weigh-ins'),
       fact('Recovery',rc7.length?Math.round(avg(rc7.map(x=>x.score)))+'%':null,rc7.length?'HRV '+Math.round(avg(rc7.map(x=>x.hrv)))+(bodyRange==='today'?'':' · avg'):''),
       fact('Bedtime',sl.length?fmt12(avgClock(sl.map(x=>x.bed),12*60)):null,bodyRange==='today'?'last night':'avg'),
       bodyRange==='today'?fact('Gym',thisWeek+' of '+T.workouts_per_week,'this week'):fact('Gym',inRangeWs+' session'+(inRangeWs===1?'':'s'),longRange?gymAvg+' a week '+sinceNote():'so far this week')
@@ -6580,7 +6591,7 @@ function bodyOverview(d){
       <div class="card"><h4>Workouts per week <b>${longRange?inRangeWs+' sessions':thisWeek+'/'+T.workouts_per_week+' this week'}</b></h4>${chart({pts:workoutPts(d),target:T.workouts_per_week,max:T.workouts_per_week+1,color:v=>v>=T.workouts_per_week?'var(--good)':v>0?'var(--warn)':'rgba(255,255,255,.12)',h:90,fmt:v=>Math.round(v)})}</div>
     </div>
     <div class="grid g2">
-      <div class="card"><h3>Bodyweight <span class="h3sub">${wNow!=null?wNow+' lbs now, goal '+T.goal_weight_lb:'goal '+T.goal_weight_lb+' lbs'}</span></h3>${weightPts(d).length>1?chart({kind:'line',pts:weightPts(d),target:T.goal_weight_lb,pad:2,fmt:v=>Math.round(v),vfmt:v=>r1(v)}):'<div class="bd-empty">Weigh in each morning and send Grok the number. The trend shows up after a few days.</div>'}</div>
+      <div class="card"><h3>Bodyweight <span class="h3sub">${wNow!=null?wNow+' lbs now, goal '+T.goal_weight_lb:'goal '+T.goal_weight_lb+' lbs'}</span></h3>${weightPts({...d,weights:w}).length>1?chart({kind:'line',pts:weightPts({...d,weights:w}),target:T.goal_weight_lb,pad:2,fmt:v=>Math.round(v),vfmt:v=>r1(v)}):'<div class="bd-empty">Weigh in each morning and send Grok the number. The trend shows up after a few days.</div>'}</div>
       <div class="card"><h3>Recovery <span class="h3sub">Whoop</span></h3>${chart({pts:bucketAvg((d.recovery||[]),'date',x=>x.score).map(({b,v,n})=>({label:b.label,today:b.today,future:b.future,v:v==null?null:Math.round(v),tip:`<b>${Math.round(v)}%</b><small>${b.tip}</small>`})),target:67,max:100,color:recColor,fmt:v=>v+'%'})}</div>
     </div>`)}`;
 }
@@ -6617,41 +6628,43 @@ function bodySleep(d){
 /* TRAINING */
 function bodyTraining(d){
   const T=targetsOf(d),ws=d.workouts||[],wkStart=weekStart();_trackFrom=T.tracking_since||_trackFrom;
-  const thisWeek=ws.filter(w=>w.date>=wkStart).length,inR=ws.filter(w=>tracked(w.date));
+  const thisWeek=new Set(ws.filter(w=>w.date>=wkStart&&w.date<=todayKey()).map(w=>w.date)).size,inR=ws.filter(w=>tracked(w.date));
   const longRange=bodyRange!=='today'&&bodyRange!=='week';
   const avgMin=inR.length?Math.round(avg(inR.map(w=>w.minutes))):null;
-  const lifts=d.lifts||[];
+  const lifts=(d.lifts||[]).filter(l=>(l.history||[]).some(h=>inRange(h.date)));
   if(!liftSel||!lifts.some(l=>l.exercise===liftSel))liftSel=lifts[0]?lifts[0].exercise:null;
   const L=lifts.find(l=>l.exercise===liftSel);
   const hist=L?(L.history||[]).filter(h=>inRange(h.date)):[];
-  const liftPts=(hist.length>=2?hist:(L?L.history:[])).map(h=>({label:dateLbl(h.date),v:h.e1rm_lb,tip:`<b>${h.top_lb?h.top_lb+' lbs × '+h.top_reps:''}</b><small>${dateLbl(h.date)} · est. max ${h.e1rm_lb}</small>`}));
+  const liftPts=hist.map(h=>({label:dateLbl(h.date),v:h.e1rm_lb,tip:`<b>${h.top_lb?h.top_lb+' lbs × '+h.top_reps:''}</b><small>${dateLbl(h.date)} · est. max ${h.e1rm_lb}</small>`}));
   const days=Math.min(trackedDays(),91);
   const cells=[];for(let i=days-1;i>=0;i--){const k=addD(todayKey(),-i);cells.push(`<i class="${ws.some(w=>w.date===k)?'on':''} ${i===0?'today':''}" title="${dateLbl(k)}"></i>`);}
-  const weeksHit=(()=>{let n=0,tot=0;for(let i=0;i<Math.ceil(trackedDays()/7);i++){const to=addD(wkStart,-i*7+6),from=addD(to,-6);if(from>todayKey()||to<trackFrom())continue;tot++;if(ws.filter(w=>w.date>=from&&w.date<=to).length>=T.workouts_per_week)n++;}return n+' of '+tot;})();
+  const weeksHit=(()=>{let n=0,tot=0;for(let i=0;i<Math.ceil(trackedDays()/7);i++){const to=addD(wkStart,-i*7+6),from=addD(to,-6);if(to>todayKey()||from<trackFrom())continue;tot++;if(new Set(ws.filter(w=>w.date>=from&&w.date<=to).map(w=>w.date)).size>=T.workouts_per_week)n++;}return n+' of '+tot;})();
   const gymToday=ws.some(w=>w.date===todayKey());
-  const lastN=ws[0]?Math.round((Date.now()-new Date(ws[0].date+'T12:00'))/864e5):null;
-  const wh=weeksHit.split(' of ');
+
+  const wh=weeksHit.split(' of '),single=bodyRange==='today'
+  const count=new Set(inR.map(w=>w.date)).size
+  const last=inR[0],mins=inR.reduce((a,w)=>a+(w.minutes||0),0)
   return bdHero([
-      longRange?heroRing(inR.length,T.workouts_per_week*Math.max(1,Math.round(trackedWeeks())),'var(--good)','Sessions','',null,sinceNote()):heroRing(thisWeek,T.workouts_per_week,'var(--good)','This week','',null,thisWeek>=T.workouts_per_week?'done':(T.workouts_per_week-thisWeek)+' to go'),
-      heroRing(+wh[0],+wh[1]||1,'var(--teal)','Weeks hit','',null,sinceNote())
+      single?heroRing(gymToday?1:0,1,'var(--good)','Training','','','Today'):longRange?heroRing(r1(count/trackedWeeks()),T.workouts_per_week,'var(--good)','Days per week','',null,'Average'):heroRing(count,T.workouts_per_week,'var(--good)','Training days','',null,count>=T.workouts_per_week?'Goal reached':(T.workouts_per_week-count)+' to go'),
+      longRange&&+wh[1]?heroRing(+wh[0],+wh[1],'var(--teal)','Weeks on target','',null,'Full weeks'):heroRing(mins,null,'var(--teal)','Total time','min',null,'')
     ],[
-      longRange?fact('Avg length',avgMin!=null?avgMin+' min':null,'per session'):fact('Today',gymToday?'Done':'Not yet',gymToday?ws.filter(w=>w.date===todayKey()).map(w=>esc(w.title)).join(', '):''),
-      fact('Last workout',ws[0]?esc(ws[0].title):null,ws[0]?(lastN===0?'today':lastN===1?'yesterday':lastN+' days ago')+' · '+ws[0].minutes+' min':''),
-      fact('Per week',trackedDays()<7?'·':r1(inR.length/trackedWeeks()),sinceNote()),
-      fact('Sessions',inR.length,sinceNote())
+      fact('Sessions',inR.length,single?'Today':sinceNote()),
+      fact('Avg duration',avgMin!=null?avgMin+' min':'—','Per session'),
+      fact(single?'Workout':'Last workout',last?esc(last.title):'—',last?dateLbl(last.date):''),
+      longRange?fact('Total time',r1(mins/60)+' h',sinceNote()):fact('Weekly goal',T.workouts_per_week+' days','')
     ])+`
     ${ifCharts(`    <div class="grid g2" style="margin-bottom:16px">
       <div class="card"><h3>Sessions per week <span class="h3sub">target ${T.workouts_per_week}</span></h3>${chart({pts:workoutPts(d),target:T.workouts_per_week,max:T.workouts_per_week+1,color:v=>v>=T.workouts_per_week?'var(--good)':v>0?'var(--warn)':'rgba(255,255,255,.12)',fmt:v=>Math.round(v)})}</div>
       <div class="card"><h3>Days trained <span class="h3sub">${sinceNote()}</span></h3><div class="cgrid">${cells.join('')}</div><div class="cgrid-cap"><span>${dateLbl(addD(todayKey(),-days+1))}</span><span>${inR.length} sessions</span><span>today</span></div></div>
     </div>
-    <div class="card" style="margin-bottom:16px"><h3>Lifts <span class="h3sub">pick one, estimated max over time</span></h3>
+    <div class="card" style="margin-bottom:16px"><h3>Lifts <span class="h3sub">Estimated one-rep max</span></h3>
       ${lifts.length?`<div class="lift-pick">${lifts.map(l=>`<button data-lift="${esc(l.exercise)}" class="${l.exercise===liftSel?'on':''}">${esc(shortLift(l.exercise))}</button>`).join('')}</div>
       ${L?`<div class="bd-stats" style="grid-template-columns:repeat(3,1fr)">
         ${(()=>{const h=(L.history||[])[L.history.length-1]||{};return stat('Last session',h.top_lb?h.top_lb+'<small>lbs × '+h.top_reps+'</small>':esc(L.last),esc(L.last)+' · '+dateLbl(L.last_date));})()}
         ${stat('Est. max',L.est_1rm_lb+'<small>lbs</small>',L.sessions+' sessions logged')}
         ${stat('Next time',L.next?L.next.weight_lb+'<small>lbs × '+(Array.isArray(L.next.reps)?L.next.reps.join(', '):L.next.reps)+'</small>':'·',L.next?L.next.why:'')}
-      </div>${liftPts.length>1?chart({kind:'line',pts:liftPts,pad:5,fmt:v=>Math.round(v)}):'<div class="bd-empty">Log this lift a couple more times to see the trend.</div>'}
-      <div class="bd-rows" style="margin-top:14px">${(L.history||[]).slice().reverse().slice(0,8).map(h=>`<div class="r"><span class="d">${dateLbl(h.date)}</span><span>${esc(h.sets)}</span><span class="m">est. ${h.e1rm_lb}</span></div>`).join('')}</div>`:''}`:'<div class="bd-empty">Log a couple of workouts in Hevy and your lifts show up here.</div>'}</div>
+      </div>${liftPts.length>1?chart({kind:'line',pts:liftPts,pad:5,fmt:v=>Math.round(v)}):'<div class="bd-empty">Two sessions in this period are needed for a trend.</div>'}
+      <div class="bd-rows" style="margin-top:14px">${hist.slice().reverse().slice(0,8).map(h=>`<div class="r"><span class="d">${dateLbl(h.date)}</span><span>${esc(h.sets)}</span><span class="m">est. ${h.e1rm_lb}</span></div>`).join('')}</div>`:''}`:'<div class="bd-empty">Log a couple of workouts in Hevy and your lifts show up here.</div>'}</div>
 `)}
     <div class="card"><h3>Workouts <span class="h3sub">${bodyRange==='today'?'today':sinceNote()}</span></h3><div class="bd-rows">${ws.filter(w=>inRange(w.date)).slice(0,12).map(w=>`<div class="r"><span class="d">${dayLbl(w.date)} ${dateLbl(w.date)}</span><div><div>${esc(w.title)}</div><div class="x">${(w.exercises||[]).map(e=>esc(shortLift(e))).join('<br>')}</div></div><span class="m">${w.minutes} min</span></div>`).join('')||'<div class="bd-empty">No workouts in this range.</div>'}</div></div>`;
 }
@@ -6660,7 +6673,7 @@ function foodDayLine(day, proteinTarget){
   const when=day.weekday+' '+dateLbl(day.date);
   if(day.status==='future') return `<div class="r future"><span class="d">${when}</span><span>Still to come</span><span class="m"></span></div>`;
   if(day.status==='unlogged') return `<div class="r unlogged"><span class="d">${when}</span><span style="color:var(--faint)">Not logged</span><span class="m"></span></div>`;
-  if(!day.logged) return `<div class="r partial"><span class="d">${when}</span><span style="color:var(--faint)">Nothing yet today</span><span class="m"></span></div>`;
+  if(!day.logged) return `<div class="r partial"><span class="d">${when}</span><span style="color:var(--faint)">No meals logged</span><span class="m"></span></div>`;
   const est=day.estimated?' <span class="est">estimate</span>':'';
   const hit=day.status==='partial'?day.protein>=proteinTarget:!!day.protein_hit;
   return `<div class="r ${day.status}"><span class="d">${when}</span><span>${nf(day.calories)} cal · <span style="color:${hit?'var(--good)':'var(--muted)'}">${day.protein||0}g</span></span><span class="m">${day.status==='partial'?'Partial':'Logged'}</span></div>`;
@@ -6733,7 +6746,7 @@ function bodyFood(d){
       </div>
     </div>
     <div class="card" style="margin-bottom:16px"><h3>Meals today <span class="h3sub">${items.length?items.length+' logged':''}</span></h3>
-      ${items.length?`<div class="fd-meals">${meals}</div>`:'<div class="bd-empty">Nothing yet. Send Grok a photo or text it what you ate.</div>'}</div>
+      ${items.length?`<div class="fd-meals">${meals}</div>`:'<div class="bd-empty">Send Grok a meal photo to log it.</div>'}</div>
     ${(d.saved_meals||[]).length?`<div class="card"><h3>Saved meals <span class="h3sub">say the name to Grok</span></h3><div class="fd-pills">${d.saved_meals.map(m=>`<span class="fd-pill"><b>${esc(m.name)}</b>${nf(m.calories)} cal · ${m.protein}g</span>`).join('')}</div></div>`:''}`;
   }
   const saved=(d.saved_meals||[]).length?`<div class="card"><h3>Saved meals <span class="h3sub">say the name to Grok to log it</span></h3><div class="bd-rows">${d.saved_meals.map(m=>`<div class="r"><span class="d"></span><span>${esc(m.name)}</span><span class="m">${nf(m.calories)} cal · ${m.protein}g</span></div>`).join('')}</div></div>`:`<div class="card"><h3>Saved meals <span class="h3sub">say the name to Grok to log it</span></h3><div class="bd-empty">None yet. After a meal you eat a lot, tell Grok "save this as" and a name.</div></div>`;
@@ -6769,26 +6782,20 @@ function bodyFood(d){
 }
 /* WEIGHT */
 function bodyWeight(d){
-  const T=targetsOf(d),w=d.weights||[],goal=T.goal_weight_lb,now=w.length?w[w.length-1].lb:null;
-  const inR=w.filter(x=>inRange(x.date));
-  let wk=null;if(w.length>=2){const a=w[Math.max(0,w.length-8)],b=w[w.length-1];const days=(new Date(b.date)-new Date(a.date))/864e5;if(days>=5)wk=r1((b.lb-a.lb)/days*7);}
-  const pace=wk&&wk>0?wk:T.weekly_gain_lb;
-  const eta=now!=null&&goal>now?new Date(Date.now()+((goal-now)/pace)*7*864e5).toLocaleDateString('en-US',{month:'short',year:'numeric'}):null;
-  const a7=avg(w.slice(-7).map(x=>x.lb));
-  const first=w.find(x=>x.from!=='whoop')||w[0];
-  const start=first?first.lb:null;
-  const prog=now!=null&&start!=null&&goal>start?Math.max(0,now-start):0;
-  const fromWhoop=w.length&&w[w.length-1].from==='whoop';
+  const T=targetsOf(d),goal=T.goal_weight_lb
+  const w=(d.weights||[]).filter(x=>x.from!=='whoop'),inR=w.filter(x=>inRange(x.date)),last=inR.at(-1),single=bodyRange==='today'
+  const delta=inR.length>1?r1(last.lb-inR[0].lb):null
+  const latest=w.at(-1),diff=latest?r1(goal-latest.lb):null
   return bdHero([
-      heroRing(now,null,'var(--accent)','Now','lbs',null,fromWhoop?'Whoop profile':w.length?dateLbl(w[w.length-1].date):''),
-      heroRing(prog,start!=null?goal-start:null,'var(--good)','Gained','lbs',null,start!=null?'of '+r1(goal-start)+' to reach '+goal:'')
+      heroRing(last?(single?last.lb:r1(avg(inR.map(x=>x.lb)))):null,null,'var(--accent)',single?'Today':'Average','lbs',null,last?per():'No weigh-ins'),
+      heroRing(latest?.lb??null,goal,'var(--good)','Latest weight','lbs',null,latest?dateLbl(latest.date):'')
     ],[
-      fact('Goal',goal+' lbs',now!=null?r1(goal-now)+' to go':''),
-      fact('Weekly change',wk!=null?(wk>0?'+':'')+wk+' lbs':'no trend yet','goal +'+T.weekly_gain_lb),
-      fact('On pace for',eta,eta?(wk?'at your current rate':'at +'+T.weekly_gain_lb+' a week'):''),
-      fact('7 day avg',a7?r1(a7)+' lbs':null,'')
+      fact('Weigh-ins',inR.length,per()),
+      fact('Change',delta==null?'—':(delta>0?'+':'')+delta+' lbs',delta==null?'':'First to last'),
+      fact('Goal',goal+' lbs',diff==null?'':diff>0?diff+' lbs to go':'Goal reached'),
+      fact('Target gain','+'+T.weekly_gain_lb+' lbs','Per week')
     ])+`
-    ${ifCharts(`    <div class="card" style="margin-bottom:16px"><h3>Bodyweight <span class="h3sub">${RANGES[bodyRange].label}</span></h3>${weightPts(d).length>1?chart({kind:'line',pts:weightPts(d),target:goal,pad:2,fmt:v=>Math.round(v),vfmt:v=>r1(v)}):`<div class="bd-empty">${w.length?'Only '+w.length+' weigh-in in this range. ':''}Weigh yourself each morning and send Grok the number.</div>`}</div>
+    ${ifCharts(`    <div class="card" style="margin-bottom:16px"><h3>Bodyweight <span class="h3sub">${RANGES[bodyRange].label}</span></h3>${weightPts({...d,weights:w}).length>1?chart({kind:'line',pts:weightPts({...d,weights:w}),target:goal,pad:2,fmt:v=>Math.round(v),vfmt:v=>r1(v)}):`<div class="bd-empty">Two weigh-ins in this period are needed for a trend.</div>`}</div>
 `)}
     <div class="card"><h3>Weigh-ins</h3><div class="bd-rows">${inR.slice().reverse().slice(0,20).map(x=>`<div class="r"><span class="d">${dayLbl(x.date)} ${dateLbl(x.date)}</span><span>${x.lb} lbs</span><span class="m">${x.from==='whoop'?'Whoop profile, not a weigh-in':''}</span></div>`).join('')||'<div class="bd-empty">None in this range.</div>'}</div></div>`;
 }
@@ -6801,7 +6808,7 @@ function renderBody(){
     weight:'<svg viewBox="0 0 24 24"><path d="M12 3v3M5 7h14l-2 13H7z"/><circle cx="12" cy="12" r="2.5"/></svg>'
   };
   const tabs=[['overview','Overview'],['sleep','Sleep'],['training','Training'],['food','Food'],['weight','Weight']];
-  const ranges=[['today','Today'],['week','Week'],['month','Month'],['3mo','3M'],['year','1Y']];
+  const ranges=[['today','Today'],['week','Week'],['month','30D'],['3mo','3M'],['year','1Y']];
   main.innerHTML=`<div class="view"><div class="head bd-head"><div><h2 class="sec">Body</h2><p class="sec-sub">${periodLine()}</p></div>
       <div class="bd-range seg">${ranges.map(([k,l])=>`<button data-br="${k}" class="${bodyRange===k?'on':''}">${l}</button>`).join('')}</div></div>
     <div class="bd-top"><div class="bd-tabs bd-tabs-u">${tabs.map(([k,l])=>`<button class="bd-tab ${bodyTab===k?'on':''}" data-bt="${k}">${I[k]}${l}</button>`).join('')}</div></div>
@@ -6961,98 +6968,155 @@ function mnParts(d){
   return {tx,est,bt,invested,owed,byInst,instSum,instOrder,gap,ok};
 }
 const monthName=m=>new Date(m+'-15T12:00').toLocaleDateString('en-US',{month:'short'});
-function mnVisual(d){
-  const history=(d.history||[]).filter(h=>Number.isFinite(h.net_worth_cad));
-  if(history.length<2)return '';
-  const values=history.map(h=>h.net_worth_cad),high=Math.max(...values),low=Math.min(...values),peak=values.indexOf(high);
-  const t0=Date.parse(history[0].date),duration=Date.parse(history.at(-1).date)-t0;
-  const points=history.map((h,i)=>[4+492*(Date.parse(h.date)-t0)/(duration||1),118-108*(values[i]-low)/(high-low||1)]);
-  const trace=points.map(pair=>pair.join(',')).join(' ');
-  const cats=(d.this_month?.top_spending||[]).filter(x=>x.cad>0).sort((a,b)=>b.cad-a.cad);
-  const total=d.this_month?.spent_cad;
-  return `<div class="grid g2 mn-report">
-    <div class="card"><div class="mn-kicker">Balance history · CAD</div>
-      <h3>Tracked total</h3>
-      <div class="mn-marks">${[['Start',0],['Peak',peak],['Latest',values.length-1]].map(([l,i])=>`<div><small>${l} · ${dateLbl(history[i].date)}</small>${cad(values[i])}</div>`).join('')}</div>
-      <svg viewBox="0 0 500 146" width="100%" role="img" aria-label="Recorded net worth from ${dateLbl(history[0].date)} through ${dateLbl(history.at(-1).date)}">
-        <defs><linearGradient id="mn-fill" x2="0" y2="1"><stop stop-color="#38ff9a" stop-opacity=".32"/><stop offset="1" stop-color="#38ff9a" stop-opacity="0"/></linearGradient></defs>
-        ${[12,48,84,120].map(y=>`<path d="M4 ${y}H496" stroke="#1a2a23"/>`).join('')}
-        <polygon points="4,144 ${trace} 496,144" fill="url(#mn-fill)"/>
-        <polyline points="${trace}" stroke="#39ff9b" stroke-width="2.6" fill="none" stroke-linejoin="round" style="filter:drop-shadow(0 0 4px #36ff9899)"/>
-        ${points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${i===peak||i===values.length-1?3:2}" fill="${i===peak?'#f5bf4d':'#39ff9b'}"><title>${dateLbl(history[i].date)} · ${cad(values[i])}</title></circle>`).join('')}
-      </svg><div class="bd-cap">Based on saved snapshots, including estimates.</div>
-    </div>
-    <div class="card"><div class="mn-kicker">${esc(d.this_month?.month)} · Month to date</div><h3>Where the money went</h3>
-      <div class="bd-big">${total==null?'No total yet':'C'+cad(total)}</div>
-      ${cats.map((c,i)=>`<div class="mn-line"><span>${esc(c.category)}</span><span>${cad(c.cad)} ${total>0?' · '+Math.round(100*c.cad/total)+'%':''}</span></div>
-        <div style="height:10px;border-radius:4px;background:${i?'#36ec90':'#f5bf4d'};opacity:${Math.max(.42,1-i*.08)};width:${100*c.cad/cats[0].cad}%"></div>`).join('')||'<p class="bd-cap">Waiting for category totals.</p>'}
-    </div></div>`;
+const Fdate=x=>x?new Date(x.slice(0,10)+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}):'Unknown'
+const Fname=x=>esc(String(x||'Account').replace(' owed',''))
+const Fgo=(title,k)=>`<button class="fgo" data-mntab="${k}">${title} ↗</button>`
+const Fbox=(title,body,go='',cl='')=>`<section class="fbox ${cl}"><div class="fhead"><h3>${title}</h3>${go}</div>${body}</section>`
+const Frow=(label,detail,value,sub='')=>`<div class="frow"><div>${label}${detail?'<small>'+detail+'</small>':''}</div><div>${value}${sub?'<small>'+sub+'</small>':''}</div></div>`
+const Fpair=(a,b)=>'<div class="fpair">'+a+b+'</div>'
+const Fbar=p=>`<div class="fbar"><i style="width:${Math.min(100,Math.max(0,p||0))}%"></i></div>`
+function Ftransactions(d){
+ const rows=[...(d.bank_feed?.accounts||[]).flatMap(a=>(a.transactions||[]).map(t=>({...t,c:a.currency,n:a.account}))),...(d.external_activity||[]).flatMap(a=>(a.rows||[]).map(t=>({...t,amount:-t.amount,c:t.currency||a.currency,n:a.account})))].sort((a,b)=>b.date.localeCompare(a.date))
+ const periods=[...new Set(rows.map(x=>x.date.slice(0,7)))];
+ const filters='<div class="ffilters"><input type="search" placeholder="Search transactions" aria-label="Search transactions" id="fsearch"><select id="fbank" aria-label="Account"><option value="">All accounts</option>'+[...new Set(rows.map(x=>x.n))].map(n=>'<option value="'+esc(n)+'">'+Fname(n)+'</option>').join('')+'</select><select aria-label="Direction" id="fdir"><option value="">All activity</option><option value="in">Money in</option><option value="out">Money out</option></select><select id="fperiod" aria-label="Transaction period"><option value="">All dates</option>'+periods.map(k=>'<option value="'+esc(k)+'">'+monthName(k)+' '+esc(k.slice(0,4))+'</option>').join('')+'</select></div>'
+ return Fbox('Transactions','<small>Includes transfers and card payments</small>'+filters+'<small id="fcount"></small><div class="ftable"><table><thead><tr><th>Date</th><th>Description</th><th>Account</th><th>Amount</th></tr></thead><tbody>'+rows.map(x=>`<tr data-fbank="${esc(x.n)}" data-fdir="${x.amount<0?'out':'in'}" data-period="${x.date.slice(0,7)}"><td data-label="Date">${Fdate(x.date)}</td><td data-label="Description">${esc(x.description)}</td><td data-label="Account">${Fname(x.n)}</td><td data-label="Amount">${x.amount>0?'+':''}${Famt(x.amount,x.c)}${mnOriginal(x.amount,x.c)}</td></tr>`).join('')+'</tbody></table></div>')
+}
+let mnCurrency='CAD', mnFX={}, mnSelectedMonth='', mnFilters={};
+try{if(localStorage.getItem('os:currency')==='USD')mnCurrency='USD'}catch{}
+const mnCash=v=>Number.isFinite(v)?v.toLocaleString('en-CA',{style:'currency',currency:'CAD'}):'—';
+function mnConvert(value,from='CAD',to=mnCurrency){
+  if(!Number.isFinite(value))return null;
+  if(from===to)return value;
+  const rates=mnFX.rates||{};
+  return rates[from]>0&&rates[to]>0?value*rates[from]/rates[to]:null;
+}
+const Famt=(v,c)=>mnCash(mnConvert(v,c));
+const mnOriginal=(v,c)=>c&&c!==mnCurrency?'<small>'+esc(c)+' '+mnCash(v)+'</small>':'';
+const mnLabel=k=>new Date(k+'-15T12:00').toLocaleDateString('en-US',{month:'long'});
+function mnPayouts(d){
+  const groups=new Map();
+  for(const p of d.tax?.payouts||[]){
+    const dt=new Date(p.date+'T12:00');
+    if(dt.getDate()<=7)dt.setMonth(dt.getMonth()-1);
+    const key=isoDay(dt).slice(0,7);
+    const row=groups.get(key)||{key,USD:0,CAD:0};
+    const usd=p.currency==='USD'?p.amount:mnConvert(p.cad,'CAD','USD');
+    row.USD=row.USD==null||usd==null?null:row.USD+usd;
+    row.CAD=row.CAD==null||p.cad==null?null:row.CAD+p.cad;
+    groups.set(key,row);
+  }
+  return [...groups.values()].sort((a,b)=>a.key.localeCompare(b.key));
+}
+function mnTrend(d,small=false){
+  const p=mnPayouts(d),cur=mnCurrency;
+  if(!p.length)return Fbox('Monthly income','<small>No payouts recorded</small>');
+  const x=p.find(t=>t.key===mnSelectedMonth)||p.at(-1);
+  const max=Math.max(1,...p.map(t=>t[cur]));
+  const label=t=>mnLabel(t.key)+(t.key.startsWith(String(d.tax.year))?'':' '+t.key.slice(0,4));
+  const bars=p.map(t=>`<button data-pay="${esc(t.key)}" aria-pressed="${x===t}" aria-label="${label(t)} · ${mnCash(t[cur])}" title="${label(t)} · ${mnCash(t[cur])}"><i style="height:${100*t[cur]/max}%"></i><span>${monthName(t.key)}</span></button>`).join('');
+  return Fbox('Monthly income','<div class="paychart">'+bars+'</div>'+(small?Frow(esc(d.tax.year)+' earnings','',mnCash(mnIncomeTotal(d)))+Frow('Monthly average','',mnCash(mnIncomeTotal(d)==null?null:mnIncomeTotal(d)/p.length))+Fgo('All payouts','income'):''),'<span class="payread" aria-live="polite">'+label(x)+' &nbsp; '+mnCash(x[cur])+'</span>');
+}
+function mnIncome(d){
+  const p=mnPayouts(d),cur=mnCurrency;
+  if(!p.length)return mnTrend(d);
+  const sum=p.every(t=>t[cur]!=null)?p.reduce((n,t)=>n+t[cur],0):null;
+  const best=p.reduce((a,b)=>a[cur]>=b[cur]?a:b);
+  const metric=(label,v)=>'<div class="fmetric"><small>'+label+'</small><strong>'+mnCash(v)+'</strong></div>';
+  const cols=cur==='CAD'?['CAD','USD']:['USD','CAD'];
+  const rows=[['Month',...cols],...p.slice().reverse().map(t=>[mnLabel(t.key),...cols.map(c=>mnCash(t[c]))])];
+  return '<div class="ftri">'+metric(esc(String(d.tax.year))+' earnings',sum)+metric('Monthly average',sum==null?null:sum/p.length)+metric('Best month · '+mnLabel(best.key),best[cur])+'</div>'+
+    mnTrend(d)+Fbox('Poppy payouts','<table class="paylist">'+rows.map((r,i)=>'<tr>'+r.map(c=>i?'<td>'+c+'</td>':'<th>'+c+'</th>').join('')+'</tr>').join('')+'</table>');
+}
+function mnHistory(d){
+  const h=(d.history||[]).filter(t=>Number.isFinite(t.net_worth_cad));
+  if(h.length<2)return '';
+  const v=h.map(t=>t.net_worth_cad),min=Math.min(...v),span=Math.max(...v)-min;
+  const time=h.map(t=>Date.parse(t.date)),duration=time.at(-1)-time[0]||1;
+  const points=v.map((n,i)=>[4+492*(time[i]-time[0])/duration,108-96*(n-min)/(span||1)].join(',')).join(' ');
+  return `<svg viewBox="0 0 500 120" width="100%" role="img" aria-label="Net worth over time"><polyline fill="none" stroke="#a4dcbc" stroke-width="2.5" points="${points}"/></svg><div class="mn-line"><small>${dateLbl(h[0].date)}</small><small>${dateLbl(h.at(-1).date)}</small></div>`;
+}
+function mnDebits(d){
+  const month=d.insights?.month||d.this_month.month;
+  const bank=(d.insights?.debits_by_account||[]).map(x=>[x.account,x.currency,x.amount]);
+  const amounts=bank.map(([name,c,v])=>[name,mnConvert(v,c)]).sort((a,b)=>b[1]-a[1]);
+  const total=amounts.some(x=>x[1]==null)?null:amounts.reduce((sum,x)=>sum+x[1],0);
+  return Fbox(mnLabel(month)+' debits',amounts.length?'<div class="fnumber">'+mnCash(total)+'</div>'+amounts.map(([name,v])=>Frow(esc(name),'',mnCash(v))+Fbar(v/total*100)).join('')+'<small class="fsource">Bank feed · Excludes transfers and credits</small>':'<small>No bank debits recorded</small>',mnTab==='overview'?Fgo('Spending','activity'):'');
 }
 function mnOverview(d){
-  const {tx,est,bt,invested,owed,byInst,instSum,instOrder,gap,ok}=mnParts(d);
-  const assets=[['cash',bt.cash||0],['savings',bt.savings||0],['investment',bt.investment||0],['crypto',bt.crypto||0],['tax',bt.tax||0]].filter(([,v])=>v>0);
-  const tot=assets.reduce((a,[,v])=>a+v,0)||1;
-  const last=(tx.payouts||[]).slice(-1)[0];
-  return `
-    <button class="btn" data-mntab="bank" style="margin-bottom:10px;white-space:normal;height:auto">Bank sync · ${esc(d.bank_feed?.status||'off')} · ${d.bank_feed?.accounts?.length||0} linked →</button>
-    ${d.as_of?`<button class="btn" style="margin-bottom:14px;white-space:normal;height:auto" data-mntab="accounts">Snapshot · ${esc(d.as_of)} &nbsp; / &nbsp; ${d.accounts.filter(a=>/estimate|unverified|days old/.test(mnSource(a))).length} of ${d.accounts.length} balances need checking →</button><div class="card mn-hero">
-      <div><div class="bd-cap">Recorded net worth · CAD</div><div class="mn-big">${cad(d.net_worth_cad)}</div>
-        <div class="mn-delta ${d.change_30d_cad>=0?'up':'down'}">${d.change_30d_cad!=null?(d.change_30d_cad>=0?'▲ +':'▼ ')+cad(d.change_30d_cad)+' in the last 30 days':'As of '+dateLbl(d.as_of)}</div></div>
-      <div class="mn-hero-side">
-        <div><span>Cash</span><b>${cad(d.liquid_cad)}</b></div>
-        <div><span>Invested</span><b>${cad(invested)}</b></div>
-        ${bt.tax?`<div><span>Tax reserve</span><b>${cad(bt.tax)}</b></div>`:''}
-        ${owed?`<div><span>Owed</span><b style="color:#f87171">-${cad(owed)}</b></div>`:''}
-      </div>
-    </div>`:`<div class="card" style="margin-bottom:16px"><div class="mn-empty">No balances yet. Tell Grok <b>"log my balances"</b>.</div></div>`}
-    ${mnVisual(d)}
-    <div class="bd-stats" style="grid-template-columns:repeat(3,1fr)">
-      ${stat('Earned this year',cad(tx.ytd_income_cad)+'<small>CAD</small>',(tx.payouts_count||0)+' payouts')}
-      ${stat('Last payout',last?cad(last.cad):'·',last?dateLbl(last.date):'None logged')}
-      <div class="card mn-link" data-mntab="tax"><div class="bd-cap">Tax</div><div class="bd-big" style="color:${ok?'var(--good)':'#f87171'}">${ok?'Ahead':'Behind'}<small>by ${cad(Math.abs(gap))}</small></div><div class="bd-sub">${cad(tx.reserve_cad)} of ${cad(tx.should_have_set_aside_cad)} saved</div></div>
-    </div>
-    ${d.as_of?`<div class="grid g2">
-      <div class="card"><h3>Where it sits</h3>
-        <div class="mn-split">${assets.map(([t,v])=>`<b style="width:${v/tot*100}%;background:${TYPE_COL[t]||TYPE_COL.other}"></b>`).join('')}</div>
-        <div class="bd-rows">${assets.map(([t,v])=>`<div class="r"><span class="d" style="color:${TYPE_COL[t]||TYPE_COL.other}">●</span><span>${TYPE_LBL[t]||t}</span><span class="m">${cad(v)} · ${Math.round(v/tot*100)}%</span></div>`).join('')}
-        ${owed?`<div class="r"><span class="d" style="color:#f87171">●</span><span>Owed</span><span class="m" style="color:#f87171">-${cad(owed)}</span></div>`:''}</div></div>
-      <div class="card mn-link" data-mntab="accounts"><h3>By bank <span class="h3sub">see all →</span></h3><div class="bd-rows">${instOrder.map(k=>`<div class="r"><span class="d"></span><span>${esc(k)}</span><span class="m">${cad(instSum(k))}</span></div>`).join('')}</div></div>
-    </div>`:''}`;
+  const {invested,owed,tx}=mnParts(d),c=d.liquid_cad,ratio=owed?Math.round(c/owed*100):0;
+  return Fpair(Fbox('Net worth','<div class="fnumber">'+Famt(d.net_worth_cad)+'</div>'+mnHistory(d)+
+      Frow('Cash & savings','',Famt(c))+Frow('Investments & crypto','',Famt(invested))+Frow('Tax reserve','',Famt(tx.reserve_cad))+Frow('Debt','',Famt(-owed)),Fgo('Accounts','accounts')),mnTrend(d,true))+
+    Fpair(Fbox('Cash & savings','<div class="fnumber">'+Famt(c)+'</div><small>Excludes tax reserve and investments</small>'+
+      (owed?'<div class="fcompare">'+Fbar(ratio)+'<div>'+Math.min(100,ratio)+'% of debt covered</div></div>':'')+
+      Frow('Cards & loans','',Famt(owed))+Frow(c<owed?'Shortfall':'Cash after repayment','',Famt(Math.abs(c-owed))),Fgo('Cards','cards')),mnDebits(d));
 }
+function mnActivity(d){
+  const prev=(d.months||[]).filter(x=>x.month!==d.this_month.month&&x.spent!=null).slice(-3);
+  const max=Math.max(1,...prev.map(t=>t.spent));
+  const earlier=Fbox('Earlier estimates',prev.map(x=>Frow(mnLabel(x.month),x.month.slice(0,4),Famt(x.spent))+Fbar(x.spent/max*100)).join('')||'<small>No earlier estimates</small>');
+  return Fpair(mnDebits(d),earlier)+Ftransactions(d);
+}
+function mnPayAmount(p){
+  return mnCurrency==='CAD'?p.cad:p.currency==='USD'?p.amount:mnConvert(p.cad);
+}
+function mnIncomeTotal(d){
+  const a=(d.tax.payouts||[]).map(mnPayAmount);
+  return a.some(v=>v==null)?null:a.reduce((n,v)=>n+v,0);
+}
+function mnBindActivity(el){
+  const find=k=>el.querySelector('#f'+k);
+  const keys=['bank','dir','period','search'];
+  const filter=()=>{
+    let count=0;
+    keys.forEach(k=>mnFilters[k]=find(k).value);
+    el.querySelectorAll('[data-fbank]').forEach(row=>{
+      row.hidden=keys.slice(0,3).some(k=>mnFilters[k]&&mnFilters[k]!==row.dataset[k==='period'?k:'f'+k])||!row.textContent.toLowerCase().includes(mnFilters.search.trim().toLowerCase());
+      if(!row.hidden)count++;
+    });
+    find('count').textContent=count?count+(count===1?' transaction':' transactions'):'No matching transactions';
+  };
+  for(const k of keys){
+    const node=find(k);
+    node.value=mnFilters[k]||'';
+    node.oninput=filter;
+  }
+  filter();
+}
+
 function mnTax(d){
   const {tx,est,gap,ok}=mnParts(d);
   const pct=tx.should_have_set_aside_cad?Math.min(100,Math.round((tx.reserve_cad||0)/tx.should_have_set_aside_cad*100)):0;
-  const payRows=(tx.payouts||[]).slice().reverse().map(p=>`<div class="r"><span class="d">${dateLbl(p.date)}</span><span>${p.period?esc(p.period):monthName(p.date.slice(0,7))+' payout'}</span><span class="m">${p.currency!=='CAD'?p.currency+' '+nf(Math.round(p.amount))+' · ':''}<b style="color:var(--text)">${cad(p.cad)}</b></span></div>`).join('');
+  const payRows=(tx.payouts||[]).slice().reverse().map(p=>`<div class="r"><span class="d">${dateLbl(p.date)}</span><span>${p.period?esc(p.period):monthName(p.date.slice(0,7))+' payout'}</span><span class="m">${mnCash(mnPayAmount(p))}</span></div>`).join('');
   const missing=(tx.missing_months||[]).map(monthName);
   return `
     <div class="card mn-tax">
       <div class="mn-tax-top">
-        <div><div class="bd-cap">Should be set aside by today</div><div class="mn-big2">${cad(tx.should_have_set_aside_cad)}</div></div>
-        <div><div class="bd-cap">In your tax reserve</div><div class="mn-big2" style="color:${ok?'var(--good)':'#f87171'}">${cad(tx.reserve_cad)}</div></div>
-        <div><div class="bd-cap">${ok?'Ahead by':'Behind by'}</div><div class="mn-big2" style="color:${ok?'var(--good)':'#f87171'}">${cad(Math.abs(gap))}</div></div>
+        <div><div class="bd-cap">Should be set aside by today</div><div class="mn-big2">${Famt(tx.should_have_set_aside_cad)}</div></div>
+        <div><div class="bd-cap">In your tax reserve</div><div class="mn-big2" style="color:${ok?'var(--good)':'#f87171'}">${Famt(tx.reserve_cad)}</div></div>
+        <div><div class="bd-cap">${ok?'Ahead by':'Behind by'}</div><div class="mn-big2" style="color:${ok?'var(--good)':'#f87171'}">${Famt(Math.abs(gap))}</div></div>
       </div>
       <div class="mn-bar"><b style="width:${pct}%;background:${ok?'var(--good)':'#f87171'}"></b></div>
-      <div class="bd-cap" style="margin-top:8px">${pct}% there${tx.set_aside_pct?` · save <b style="color:var(--text)">${tx.set_aside_pct}%</b> of each payout, about ${cad(tx.set_aside_next_payout_cad)}`:''}</div>
+      <div class="bd-cap" style="margin-top:8px">${pct}% there${tx.set_aside_pct?` · save <b style="color:var(--text)">${tx.set_aside_pct}%</b> of each payout, about ${Famt(tx.set_aside_next_payout_cad)}`:''}</div>
     </div>
     <div class="bd-stats" style="grid-template-columns:repeat(4,1fr)">
-      ${stat('Earned so far',cad(tx.ytd_income_cad)+'<small>CAD</small>',(tx.payouts_count||0)+' payouts'+(missing.length?', '+missing.join(', ')+' missing':''))}
-      ${stat('Likely for the year',cad(tx.projected_income_cad),tx.months_left?tx.months_left+' payouts to go':'All in')}
-      ${stat('Tax you\'ll owe',cad(est.total),est.effective_rate?est.effective_rate+'% of income':'')}
+      ${stat('Earned so far',mnCash(mnIncomeTotal(d))+'<small>'+mnCurrency+'</small>',(tx.payouts_count||0)+' payouts'+(missing.length?', '+missing.join(', ')+' missing':''))}
+      ${stat('Likely for the year',Famt(tx.projected_income_cad),tx.months_left?tx.months_left+' payouts to go':'All in')}
+      ${stat('Tax you\'ll owe',Famt(est.total),est.effective_rate?est.effective_rate+'% of income':'')}
       ${stat('Due',dateLbl((tx.deadlines||{}).payment||'2027-04-30')+'<small>2027</small>','Filing deadline Jun 15')}
     </div>
     <div class="grid g2">
-      <div class="card"><h3>Where the ${cad(est.total)} goes</h3><div class="bd-rows">
-        <div class="r"><span class="d"></span><span>Federal income tax</span><span class="m">${cad(est.federal)}</span></div>
-        <div class="r"><span class="d"></span><span>Ontario income tax${est.surtax?' (incl. surtax)':''}</span><span class="m">${cad(est.ontario)}</span></div>
-        <div class="r"><span class="d"></span><span>Ontario health premium</span><span class="m">${cad(est.ohp)}</span></div>
-        <div class="r"><span class="d"></span><span>CPP (self-employed, both halves)</span><span class="m">${cad(est.cpp)}</span></div>
-        ${tx.deductions_cad?`<div class="r"><span class="d"></span><span>After ${cad(tx.deductions_cad)} in business expenses</span><span class="m"></span></div>`:`<div class="r"><span class="d"></span><span style="color:var(--faint)">No expenses deducted yet. Tell Grok what to deduct.</span><span class="m"></span></div>`}
+      <div class="card"><h3>Where the ${Famt(est.total)} goes</h3><div class="bd-rows">
+        <div class="r"><span class="d"></span><span>Federal income tax</span><span class="m">${Famt(est.federal)}</span></div>
+        <div class="r"><span class="d"></span><span>Ontario income tax${est.surtax?' (incl. surtax)':''}</span><span class="m">${Famt(est.ontario)}</span></div>
+        <div class="r"><span class="d"></span><span>Ontario health premium</span><span class="m">${Famt(est.ohp)}</span></div>
+        <div class="r"><span class="d"></span><span>CPP (self-employed, both halves)</span><span class="m">${Famt(est.cpp)}</span></div>
+        ${tx.deductions_cad?`<div class="r"><span class="d"></span><span>After ${Famt(tx.deductions_cad)} in business expenses</span><span class="m"></span></div>`:`<div class="r"><span class="d"></span><span style="color:var(--faint)">No expenses deducted yet. Tell Grok what to deduct.</span><span class="m"></span></div>`}
       </div>
       <div class="bd-cap" style="margin-top:14px">2026 rates, Ontario, self-employed. Estimate.</div></div>
       <div class="card"><h3>Payouts <span class="h3sub">gross, converted on the day</span></h3><div class="bd-rows">${payRows||'<div class="bd-empty">None logged yet.</div>'}</div></div>
     </div>`;
 }
-const moneyFmt=(v,c)=>v==null?'—':esc(c)+' '+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const moneyFmt=(v,c)=>v==null?'—':`<span data-fx-value="${esc(v)}" data-fx-unit="${esc(c)}">${Famt(v,c)}${mnOriginal(v,c)}</span>`;
 function mnSource(a){
   if(!a.balance_date||!a.source||a.source==='unknown')return 'Source unverified';
   const days=Math.round((Date.parse(new Date().toLocaleDateString('sv-SE',{timeZone:'America/Los_Angeles'}))-Date.parse(a.balance_date))/86400000);
@@ -7064,7 +7128,7 @@ function mnCards(d){
     const b=a.statement||{},fmt=v=>moneyFmt(v,a.currency), series=a.trend||[];
     const vs=series.map(x=>x[1]),lo=Math.min(...vs),hi=Math.max(...vs);
     const points=vs.map((v,j)=>[j*300/Math.max(1,vs.length-1),54-48*(v-lo)/(hi-lo||1)].join(',')).join(' ');
-    return `<article class="card mn-plastic" style="--ink:${i%2?'#26bd7c':'#39ff9b'}">
+    return `<article class="card mn-plastic" style="--ink:${i%2?'#a4dcbc':'#edb08b'}">
       <h3>${esc(a.name)} <span class="h3sub">${esc(a.institution)}</span></h3>
       <div class="bd-cap">Balance · ${mnSource(a)}</div><div class="bd-big">${fmt(a.balance)}</div>
       ${vs.length>1?`<svg viewBox="0 0 300 60" preserveAspectRatio="none" width="100%" height="68" role="img" aria-label="Recorded balances"><polyline points="${points}" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
@@ -7130,7 +7194,7 @@ function mnAccounts(d){
   if(!d.as_of)return '<div class="card"><div class="mn-empty">No balances yet. Tell Grok <b>"log my balances"</b>.</div></div>';
   return `<div class="bd-cap" style="margin:-6px 0 14px">Snapshot · ${dateLbl(d.as_of)}</div>
     <button class="btn" data-mntab="bank" style="margin-bottom:16px">Bank sync · ${esc(d.bank_feed?.status||'off')} →</button>
-    <div class="mn-cols">${instOrder.map(inst=>`<div class="card" style="margin-bottom:16px"><h3>${esc(inst)} <span class="h3sub">${cad(instSum(inst))}</span></h3>${byInst[inst].sort((a,b)=>b.cad-a.cad).map(a=>`<div class="mn-acc ${['credit','loan'].includes(a.type)?'neg':''}"><div><div class="n">${esc(a.name)}</div><div class="i">${esc(TYPE_LBL[a.type]||a.type)} · ${mnSource(a)}</div></div><div class="b">${['credit','loan'].includes(a.type)?'-':''}${moneyFmt(a.balance,a.currency)}${a.currency!=='CAD'?`<small>${cad(a.cad)} CAD</small>`:''}</div></div>`).join('')}</div>`).join('')}</div>`;
+    <div class="mn-cols">${instOrder.filter(inst=>byInst[inst].some(a=>a.cad)).map(inst=>`<div class="card" style="margin-bottom:16px"><h3>${esc(inst)} <span class="h3sub">${Famt(instSum(inst))}</span></h3>${byInst[inst].filter(a=>a.cad).sort((a,b)=>b.cad-a.cad).map(a=>`<div class="mn-acc ${['credit','loan'].includes(a.type)?'neg':''}"><div><div class="n">${esc(a.name)}</div><div class="i">${esc(TYPE_LBL[a.type]||a.type)} · ${mnSource(a)}</div></div><div class="b">${['credit','loan'].includes(a.type)?'-':''}${moneyFmt(a.balance,a.currency)}${''}</div></div>`).join('')}</div>`).join('')}</div>`;
 }
 window.addEventListener('hashchange',()=>{
   if(location.hash==='#bank-sync'&&S&&cryptoKey){mnTab='bank';currentView='money';setActiveNav('money');renderMoney();}
@@ -7198,17 +7262,44 @@ function bindBank(el){
 }
 function moneyHTML(d){
   if(!d||d.error)return '<div class="bd-empty">Could not load right now.</div>';
-  return ({overview:mnOverview,bank:mnBank,cards:mnCards,subscriptions:mnSubs,tax:mnTax,accounts:mnAccounts}[mnTab]||mnOverview)(d);
+  mnFX=d.fx||{};
+  return ({overview:mnOverview,income:mnIncome,activity:mnActivity,bank:mnBank,cards:mnCards,subscriptions:mnSubs,tax:mnTax,accounts:mnAccounts}[mnTab]||mnOverview)(d);
 }
 function renderMoney(){
-  const tabs=[['overview','Overview'],['bank','Bank sync'],['cards','Cards'],['subscriptions','Subscriptions'],['accounts','Accounts'],['tax','Tax']];
-  main.innerHTML=`<div class="view"><div class="head"><div><h2 class="sec">Money</h2><p class="sec-sub">${mnTab==='tax'?'2026 estimate':'Balances and recurring payments'}</p></div></div>
-    <div class="bd-top"><div class="bd-tabs bd-tabs-u" style="flex-wrap:wrap">${tabs.map(([k,l])=>`<button class="bd-tab ${mnTab===k?'on':''}" data-mt="${k}">${l}</button>`).join('')}</div></div>
-    <div id="mn"><div class="bd-empty">Loading…</div></div></div>`;
+  const tabs=[['overview','Overview'],['activity','Spending'],['income','Income'],['cards','Cards'],['subscriptions','Subscriptions'],['tax','Tax'],['accounts','Accounts'],['bank','Bank sync']];
+  main.innerHTML=`<div class="view finance"><div class="head"><h2 class="sec">Money</h2>
+    <div class="seg fx-toggle" role="group" aria-label="Display currency">${['CAD','USD'].map(c=>`<button data-currency="${c}" aria-pressed="${c===mnCurrency}" class="${c===mnCurrency?'on':''}">${c}</button>`).join('')}</div></div>
+    <div class="fnav">${tabs.map(([k,l])=>`<button aria-pressed="${mnTab===k}" data-mt="${k}">${l}</button>`).join('')}</div>
+    <div id="mn"><div class="bd-empty">Loading…</div></div><small class="fx-note"></small></div>`;
+  const nav=main.querySelector('.fnav'),active=nav.querySelector('[aria-pressed=true]');
+  if(active)nav.scrollLeft=active.offsetLeft-(nav.clientWidth-active.offsetWidth)/2;
   main.querySelectorAll('[data-mt]').forEach(b=>b.onclick=()=>{mnTab=b.dataset.mt;try{localStorage.setItem('os:mnTab',mnTab);}catch(_){}renderMoney();});
   const paint=(d)=>{const el=document.getElementById('mn');if(!el||currentView!=='money')return;
     if(d&&d.needsUnlock){el.innerHTML=`<div class="tday-connect" style="margin:0"><span>Confirm your PIN once on this device to see your money.</span><button class="btn btn-sm" id="mn-connect">Connect</button></div>`;el.querySelector('#mn-connect').onclick=async()=>{await ensureMediaSecret();renderMoney();};return;}
-    el.innerHTML=moneyHTML(d);if(mnTab==='bank'&&d&&!d.error)bindBank(el);if(mnTab==='subscriptions'&&d&&!d.error)mnBind(el,d);
+    el.innerHTML=moneyHTML(d);
+    if(d&&!d.error){
+      const note=main.querySelector('.fx-note');
+      note.textContent=(mnTab==='income'?'USD payouts use payment-date rates.':'')+
+        (mnTab==='income'?'':mnFX.estimated?'Estimated exchange rates':mnFX.date?'Exchange rates · '+dateLbl(mnFX.date):'');
+      if(mnTab==='activity')mnBindActivity(el);
+      el.querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{
+        mnSelectedMonth=b.dataset.pay;paint(d);
+        el.querySelector('[data-pay][aria-pressed=true]')?.focus({preventScroll:true});
+      });
+      main.querySelectorAll('[data-currency]').forEach(b=>b.onclick=()=>{
+        if(b.dataset.currency===mnCurrency)return;
+        mnCurrency=b.dataset.currency;
+        try{localStorage.setItem('os:currency',mnCurrency)}catch{}
+        main.querySelectorAll('[data-currency]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b))});
+        if(mnTab==='subscriptions'||mnTab==='bank'){
+          el.querySelectorAll('[data-fx-value]').forEach(span=>{
+            const value=Number(span.dataset.fxValue),unit=span.dataset.fxUnit;
+            span.innerHTML=Famt(value,unit)+mnOriginal(value,unit);
+          });
+        }else paint(d);
+      });
+    }
+    if(mnTab==='bank'&&d&&!d.error)bindBank(el);if(mnTab==='subscriptions'&&d&&!d.error)mnBind(el,d);
     el.querySelectorAll('[data-mntab]').forEach(c=>c.onclick=()=>{mnTab=c.dataset.mntab;try{localStorage.setItem('os:mnTab',mnTab);}catch(_){}renderMoney();});};
   if(_life.money)paint(_life.money.data);
   lifeData('money').then(paint);

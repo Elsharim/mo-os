@@ -18,7 +18,7 @@ export function insights(s,accounts,today=todayLA()){
         !b.checked||Date.now()-Date.parse(b.checked)>36*36e5)?'check feed':'recent';
     return {account:a.name,currency:a.currency,source:a.source||'unknown',as_of:a.balance_date||null,linked,reason};
   });
-  const groups=new Map(), totals=new Map(),flags=[],seen=new Set();
+  const debits=new Map(), groups=new Map(), totals=new Map(),flags=[],seen=new Set();
   for(const t of [...(b?.posted||[])].sort((a,b)=>a.posted-b.posted)){
     const a=byId.get(t.target);
     if(!a||!b.links.some(l=>l.target===t.target)||seen.has(t.key))continue;
@@ -30,7 +30,12 @@ export function insights(s,accounts,today=todayLA()){
     const total=totals.get(a.currency);
     if(transfer.test(name)){if(current)total.excluded_transfers++;continue}
     if(amount<0){if(current)total.credits=round(total.credits-amount);continue}
-    if(current)total.posted_debits=round(total.posted_debits+amount);
+    if(current){
+      total.posted_debits=round(total.posted_debits+amount);
+      const row=debits.get(t.target)||{account:a.name,currency:a.currency,amount:0};
+      row.amount=round(row.amount+amount);
+      debits.set(t.target,row);
+    }
     if(!name||name.length>80||/••••|^payment$|^unknown$|withdrawal|refund|pending|\d{6}/.test(name))continue;
     const key=JSON.stringify([t.target,name]);
     if(!groups.has(key))groups.set(key,[]);
@@ -74,7 +79,7 @@ export function insights(s,accounts,today=todayLA()){
     status:!a.statement?.due_date?'statement needed':a.statement.due_date<today?'verify payment':'check statement',
     utilization_pct:a.statement?.credit_limit?round(100*a.balance/a.statement.credit_limit):null
   }));
-  return {version:2,upcoming,coverage,statements,month:today.slice(0,7),linked_activity:[...totals.values()],
+  return {version:2,upcoming,coverage,statements,month:today.slice(0,7),debits_by_account:[...debits.values()],linked_activity:[...totals.values()],
     scope:'Posted debits on mapped accounts only. Known transfers excluded. Credits separate. Never add to reconciled monthly spend.',
     flags:flags.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30),review};
 }
