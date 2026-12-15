@@ -61,8 +61,16 @@ export function insights(s,accounts,today=todayLA()){
   const upcoming=(s.subscriptions||[]).filter(u=>u.status==='active'&&u.next_due&&days(u.next_due,today)>=0&&days(u.next_due,today)<=30)
     .sort((a,b)=>a.next_due.localeCompare(b.next_due))
     .map(({merchant,amount,currency,next_due,account})=>({merchant,amount,currency,next_due,account}));
+  const latestPayment=a=>{
+    const key=identity(a);
+    if(!b?.links?.some(l=>l.target===key))return null;
+    const t=(b.posted||[]).filter(x=>x.target===key&&x.amount>0&&
+      /\b(payment[\s-]*(thank you|received)|paiement[\s-]*merci)\b/i.test(x.description)&&
+      !/revers|refund|return|declin|cancel/i.test(x.description)).sort((x,y)=>y.posted-x.posted)[0];
+    return t?{date:dateOf(t.posted),amount:t.amount,currency:a.currency}:null;
+  };
   const statements=accounts.filter(a=>a.type==='credit').map(a=>({
-    account:a.name,currency:a.currency,due:a.statement?.due_date||null,
+    account:a.name,currency:a.currency,last_recorded_payment:latestPayment(a),due:a.statement?.due_date||null,
     status:!a.statement?.due_date?'statement needed':a.statement.due_date<today?'verify payment':'check statement',
     utilization_pct:a.statement?.credit_limit?round(100*a.balance/a.statement.credit_limit):null
   }));

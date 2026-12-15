@@ -7060,6 +7060,7 @@ function mnSource(a){
 }
 function mnCards(d){
   return '<div class="grid g2">'+d.accounts.filter(a=>a.type==='credit').map((a,i)=>{
+    const payment=d.insights?.statements?.find(x=>x.account===a.name&&x.currency===a.currency)?.last_recorded_payment;
     const b=a.statement||{},fmt=v=>moneyFmt(v,a.currency), series=a.trend||[];
     const vs=series.map(x=>x[1]),lo=Math.min(...vs),hi=Math.max(...vs);
     const points=vs.map((v,j)=>[j*300/Math.max(1,vs.length-1),54-48*(v-lo)/(hi-lo||1)].join(',')).join(' ');
@@ -7069,6 +7070,7 @@ function mnCards(d){
       ${vs.length>1?`<svg viewBox="0 0 300 60" preserveAspectRatio="none" width="100%" height="68" role="img" aria-label="Recorded balances"><polyline points="${points}" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
       <div class="mn-line bd-cap"><span>${dateLbl(series[0][0])}</span>Recorded balances<span>${dateLbl(series.at(-1)[0])}</span></div>`:''}
       <hr><div class="mn-line"><b>${b.statement_date?'Statement · '+esc(b.statement_date):'Statement needed'}</b><b>${fmt(b.statement_balance)}</b></div>
+      <div class="mn-line"><span>Last recorded payment</span><b>${payment?esc(payment.date)+' · '+fmt(payment.amount):'None recorded'}</b></div>
       <div class="mn-line"><span>Due date</span><b>${esc(b.due_date||'Unverified')}</b></div>
       <div class="mn-line"><span>Minimum</span><b>${fmt(b.minimum_due)}</b></div>
       ${b.credit_limit?`<div class="mn-line"><span>Limit · ${fmt(b.credit_limit)}</span>${Math.round(100*a.balance/b.credit_limit)}% used</div><div class="mn-bar"><b style="width:${Math.max(0,Math.min(100,100*a.balance/b.credit_limit))}%;background:var(--ink)"></b></div>`:''}

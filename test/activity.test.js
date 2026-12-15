@@ -17,3 +17,15 @@ test('activity is idempotent, bounded, redacted and segregated',()=>{
  assert.throws(()=>recordActivity({},[a],[x,x],date));
  assert.throws(()=>recordActivity({},[a],[{...x,rows:[{...t,amount:null}]}],date));
 });
+
+import {insights} from '../api/_insights.js';
+test('card payments never imply statement dates or include reversals and refunds',()=>{
+ const card={...a,type:'credit',name:'Card'};
+ const target=identity(card);
+ const bank={links:[{target}],posted:['PAYMENT - THANK YOU / PAIEMENT - MERCI','Payment received reversal','Refund'].map((description,i)=>({target,description,amount:25+i,posted:1767254400+i*86400,key:String(i)}))};
+ const record=insights({bank},[card],'2026-01-04').statements[0];
+ assert.equal(record.last_recorded_payment.amount,25);
+ assert.equal(record.due,null);
+ assert.equal(record.status,'statement needed');
+ assert.equal(insights({},[card],date).statements[0].last_recorded_payment,null);
+});
