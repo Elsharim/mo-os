@@ -4972,7 +4972,7 @@ function renderJournal(){
 
   const notesPane=`
     <div class="sect">
-      <div class="sect-head">Notes <span>${notesData().length||''}</span>
+      <div class="sect-head note-tools"><span>${notesData().length} saved</span>
         <span style="flex:1"></span>
         <button class="btn btn-sm" id="notes-dl">↓ Download</button>
         <button class="btn solid btn-sm" id="note-new">+ New</button>
@@ -4993,7 +4993,7 @@ function renderJournal(){
 
   main.innerHTML=`<div class="view">
     <div class="head">
-      <div><h2 class="sec">Journal</h2></div>
+      <div><h2 class="sec">${jrTab==='notes'?'Notes':jrTab==='goals'?'Goals':'Journal'}</h2></div>
       <div class="jr-tabs">
         ${[['daily','Write'],['goals','Goals'],['notes','Notes']].map(([k,l])=>`<button class="jr-tab ${jrTab===k?'active':''}" data-t="${k}">${l}</button>`).join('')}
       </div>
@@ -5140,15 +5140,15 @@ function openWriter(k){
   el.innerHTML=`
     <div class="wr-amb">${[1,2,3,4,5,6].map(i=>`<span class="wr-ember e${i}"></span>`).join('')}</div>
     <div class="wr-halo"></div>
-    <div class="wr-chrome">
+    <div class="wr-chrome"><div class="wr-brand"><svg class="lucide lucide-book-open" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 5v16" /> <path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" /> </svg>  Journal</div>
       <span class="wr-count" id="wr-count"></span>
-      <button class="wr-icon" id="wr-copy" title="Copy this entry">⧉</button>
-      <button class="wr-icon" id="wr-dl" title="Download this entry">↓</button>
+      <button class="wr-icon" id="wr-copy" title="Copy this entry" aria-label="Copy this entry"><svg class="lucide lucide-copy" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /> </svg> </button>
+      <button class="wr-icon" id="wr-dl" title="Download this entry" aria-label="Download this entry"><svg class="lucide lucide-download" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /> </svg> </button>
       <button class="btn solid" id="wr-done" title="Finish this entry">Finish</button>
       <button class="wr-icon wr-x" id="wr-leave" title="Save and come back later">×</button>
     </div>
     <div class="wr-stage">
-      <div class="wr-label">Journal</div>
+
       <div class="wr-page">
         <div class="wr-page-date">${(()=>{const [y,m,d]=jrBase(k).split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'});})()}</div>
         <input id="wr-title" class="wr-title" placeholder="Title" value="${esc((J[k]&&J[k].title)||'')}" spellcheck="false" autocomplete="off">
@@ -5176,7 +5176,7 @@ function openWriter(k){
     const lo=window.innerHeight*0.22, hi=window.innerHeight*0.72;
     if(caretVP>hi||caretVP<lo)el.scrollTop+=caretVP-window.innerHeight*0.45;
   };
-  const upd=()=>{const w=ta.value.trim()?ta.value.trim().split(/\s+/).length:0;count.textContent=w?w+' words':'';ta.style.height='auto';ta.style.height=(ta.scrollHeight+2)+'px';};
+  const upd=()=>{const w=ta.value.trim()?ta.value.trim().split(/\s+/).length:0;count.textContent=w?w+(w===1?' word':' words'):'';ta.style.height='auto';ta.style.height=(ta.scrollHeight+2)+'px';};
   upd();
   ti.oninput=()=>{const e=ensure();e.title=ti.value;e.ts=Date.now();save();};
   ti.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ta.focus();}};
@@ -5203,7 +5203,7 @@ function openWriter(k){
   el.querySelector('#wr-copy').onclick=async()=>{
     const e=J[k]||{};
     const txt=(e.title?e.title+'\n':'')+fullDate(k)+'\n\n'+(e.text||'').trim();
-    try{await navigator.clipboard.writeText(txt);const b=el.querySelector('#wr-copy');b.textContent='✓';setTimeout(()=>b.textContent='⧉',1200);}catch(_){}
+    try{await navigator.clipboard.writeText(txt);const b=el.querySelector('#wr-copy');const before=b.innerHTML;b.textContent='✓';setTimeout(()=>b.innerHTML=before,1200);}catch(_){}
   };
   document.addEventListener('keydown',wrEsc);
   ta.focus();
@@ -6548,7 +6548,7 @@ function heroRing(val,target,color,label,unit,tab,sub){
   return `<div class="fd-ring ${tab?'click':''}" ${tab?`data-gotab="${tab}"`:''}><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${R}" class="bg"/><circle cx="60" cy="60" r="${R}" class="fg" style="stroke:${color};stroke-dasharray:${C};stroke-dashoffset:${C*(1-pct)}"/></svg>
     <div class="fd-ring-in"><b>${val==null?'—':(typeof val==='number'&&(val<20||unit==='lbs')&&val%1?r1(val):nf(Math.round(val)))}</b><span>${val==null?'':target?'of '+nf(target)+(unit==='lbs'?' lbs':unit||''):(unit||'')}</span></div><div class="fd-ring-l">${label}${sub?`<small>${sub}</small>`:''}</div></div>`;
 }
-const fact=(k,v,sub)=>`<div class="bd-fact"><span>${k}</span><b>${v==null||v===''?'·':v}</b>${sub?`<i>${sub}</i>`:''}</div>`;
+const fact=(k,v,sub)=>`<div class="bd-fact"><span>${k}</span><b>${v==null||v===''?'—':v}</b>${sub?`<i>${sub}</i>`:''}</div>`;
 const bdHero=(rings,side)=>`<div class="card fd-hero bd-hero"><div class="fd-rings">${rings.join('')}</div><div class="fd-side"><div class="bd-facts">${side.join('')}</div></div></div>`;
 function bodyOverview(d){
   const T=targetsOf(d),R=RANGES[bodyRange];
@@ -6576,7 +6576,7 @@ function bodyOverview(d){
   const gymDone=ws.some(w=>w.date===todayKey());
   return bdHero([
       bodyRange==='today'?heroRing(gymDone?1:0,1,'var(--good)','Gym','','training',gymDone?'Completed':'Today'):longRange?heroRing(gymAvg,T.workouts_per_week,'var(--good)','Gym','','training','Avg per week'):heroRing(thisWeek,T.workouts_per_week,'var(--good)','Gym','','training','this week'),
-      heroRing(calVal,calTgt,'var(--accent)','Calories','','food',bodyRange==='today'?'today':'avg per day'+(fd.length?', '+fd.length+' day'+(fd.length===1?'':'s'):'')),
+      heroRing(calVal,calTgt,'var(--accent)','Calories','','food',bodyRange==='today'?'today':'daily avg'+(fd.length?' · '+fd.length+' day'+(fd.length===1?'':'s'):'')),
       heroRing(proVal,T.protein,'var(--teal)','Protein','g','food',bodyRange==='today'?'today':'avg per day'),
       heroRing(slVal,8,'var(--gold)','Sleep','h','sleep',bodyRange==='today'?'last night':'avg per night')
     ],[
@@ -7007,14 +7007,107 @@ function mnPayouts(d){
   }
   return [...groups.values()].sort((a,b)=>a.key.localeCompare(b.key));
 }
+function mnGoal(d){
+  const goal=100000,n=d.net_worth_cad;
+  if(!Number.isFinite(n))return '';
+  const pct=Math.min(100,Math.max(0,n/goal*100));
+  const marks=[0,.25,.5,.75,1].map(f=>'<span>'+Math.round(mnConvert(goal*f)).toLocaleString('en-US',{notation:'compact',maximumFractionDigits:1})+'</span>').join('');
+  return Fbox('Net worth goal',`<div class="goal-copy"><strong>${Famt(n)}</strong> of ${Famt(goal)} ${mnCurrency}</div>
+    <div class="goal-track" role="progressbar" aria-label="Net worth goal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+    <div class="goal-marks">${marks}</div>`,'<span class="payread">'+pct.toFixed(1)+'% · '+(n>=goal?'Goal reached':Famt(goal-n)+' left')+'</span>');
+}
+function mnLine(label,rows,unit='CAD',compact=false){
+  const pts=rows.filter(r=>Number.isFinite(r[1])).map(([date,v])=>[date,mnConvert(v,unit)]);
+  if(pts.length<2)return '';
+  const vs=pts.map(r=>r[1]),lo=Math.min(...vs),span=Math.max(...vs)-lo;
+  const times=pts.map(r=>Date.parse(r[0])),dt=times.at(-1)-times[0]||1;
+  const path=pts.map(([date,v],i)=>[1+98*(times[i]-times[0])/dt,span?90-80*(v-lo)/span:50]);
+  return `<div class="money-line ${compact?'compact':''}" data-series="${encodeURIComponent(JSON.stringify(pts))}" tabindex="0" role="slider" aria-label="${esc(label)}" aria-valuemin="1" aria-valuemax="${pts.length}" aria-valuenow="${pts.length}" aria-valuetext="${esc(pts.at(-1)[0])} ${mnCash(pts.at(-1)[1])}">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${path.map(x=>x.join(',')).join(' ')}" fill="none" stroke="var(--ink,#a4dcbc)" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg><i></i><b></b></div>`;
+}
+function mnInspect(el,d){
+  function tip(box){
+    const t=document.createElement('div');t.className='money-tip';t.hidden=true;box.append(t);
+    return (x,y,label,value,previous,prior)=>{
+      if(x==null){t.hidden=true;return;}
+      const diff=previous==null?null:Math.round((value-previous)*100)/100;
+      const delta=diff==null?'':(diff>0?'+':'')+mnCash(diff)+' vs '+prior;
+      t.innerHTML='<small>'+esc(label)+'</small><strong>'+mnCurrency+' '+mnCash(value)+'</strong>'+(delta?'<span>'+esc(delta)+'</span>':'');
+      t.hidden=false;
+      t.style.left=Math.max(0,Math.min(box.clientWidth-t.offsetWidth,x-t.offsetWidth/2))+'px';
+      t.style.top=Math.max(-46,y-t.offsetHeight-12)+'px';
+      return label+', '+mnCurrency+' '+mnCash(value)+' '+delta;
+    };
+  }
+  el.querySelectorAll('.money-line').forEach(box=>{
+    const rows=JSON.parse(decodeURIComponent(box.dataset.series)),show=tip(box);
+    const points=[...box.querySelector('polyline').points];
+    let index=rows.length-1;
+    const paint=i=>{
+      index=Math.min(rows.length-1,Math.max(0,i));
+      const {x,y}=points[index], [date,v]=rows[index],prev=rows[index-1];
+      box.style.setProperty('--cx',x+'%');box.style.setProperty('--cy',y+'%');box.classList.add('inspecting');
+      box.setAttribute('aria-valuenow',index+1);
+      box.setAttribute('aria-valuetext',show(box.clientWidth*x/100,box.clientHeight*y/100,dateLbl(date),v,prev?.[1],prev?dateLbl(prev[0]):''));
+    };
+    const hide=()=>{show(null);box.classList.remove('inspecting')};
+    const move=e=>{
+      const rect=box.getBoundingClientRect(),x=100*(e.clientX-rect.left)/rect.width;
+      paint(points.reduce((best,p,i)=>Math.abs(p.x-x)<Math.abs(points[best].x-x)?i:best,0));
+    };
+    box.onpointermove=box.onpointerdown=move;
+    box.onpointerleave=e=>{if(e.pointerType!=='touch')hide()};
+    box.onpointercancel=box.onblur=hide;
+    box.onfocus=()=>paint(index);
+    box.onkeydown=e=>{
+      if(e.key==='Escape')return hide();
+      const next={ArrowLeft:index-1,ArrowDown:index-1,ArrowRight:index+1,ArrowUp:index+1,Home:0,End:rows.length-1}[e.key];
+      if(next!=null){e.preventDefault();paint(next)}
+    };
+  });
+  const bars=el.querySelector('.paychart');
+  if(!bars)return;
+  const items=mnPayouts(d),buttons=[...bars.querySelectorAll('[data-pay]')],show=tip(bars);
+  const read=bars.closest('.fbox').querySelector('.payread');
+  let selected=buttons.findIndex(b=>b.getAttribute('aria-pressed')==='true');
+  function mark(i,hover){
+    const row=items[i],b=buttons[i],prev=items[i-1];
+    buttons.forEach((node,k)=>node.classList.toggle('lit',k===i));
+    read.textContent=mnLabel(row.key)+'  '+mnCash(row[mnCurrency]);
+    if(hover)show(b.offsetLeft+b.offsetWidth/2,b.querySelector('i').getBoundingClientRect().top-bars.getBoundingClientRect().top,mnLabel(row.key),row[mnCurrency],prev?.[mnCurrency],prev?monthName(prev.key):'');
+    else show(null);
+  }
+  buttons.forEach((b,i)=>{
+    b.onpointerenter=b.onfocus=()=>mark(i,true);
+    b.onclick=()=>{
+      selected=i;mnSelectedMonth=b.dataset.pay;
+      buttons.forEach((node,k)=>node.setAttribute('aria-pressed',String(k===i)));
+      mark(i,true);
+    };
+    b.onkeydown=e=>{
+      if(e.key==='Escape')mark(selected,false);
+      if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();buttons[i+(e.key==='ArrowRight'?1:-1)]?.focus()}
+    };
+  });
+  bars.onpointerleave=e=>{if(e.pointerType!=='touch')mark(selected,false)};
+  bars.onfocusout=e=>{if(!bars.contains(e.relatedTarget))mark(selected,false)};
+}
+
+function mnRecent(p){
+  const a=p.slice(-3);
+  if(a.length<3||a.some(t=>t[mnCurrency]==null))return '';
+  const start=a[0].key,end=a[2].key;
+  const gap=(+end.slice(0,4)- +start.slice(0,4))*12+ +end.slice(5)- +start.slice(5);
+  return Frow(gap===2?'3-month average':'Last 3 payouts · avg',monthName(start)+' – '+monthName(end),mnCash(a.reduce((n,t)=>n+t[mnCurrency],0)/3));
+}
 function mnTrend(d,small=false){
   const p=mnPayouts(d),cur=mnCurrency;
   if(!p.length)return Fbox('Monthly income','<small>No payouts recorded</small>');
   const x=p.find(t=>t.key===mnSelectedMonth)||p.at(-1);
   const max=Math.max(1,...p.map(t=>t[cur]));
   const label=t=>mnLabel(t.key)+(t.key.startsWith(String(d.tax.year))?'':' '+t.key.slice(0,4));
-  const bars=p.map(t=>`<button data-pay="${esc(t.key)}" aria-pressed="${x===t}" aria-label="${label(t)} · ${mnCash(t[cur])}" title="${label(t)} · ${mnCash(t[cur])}"><i style="height:${100*t[cur]/max}%"></i><span>${monthName(t.key)}</span></button>`).join('');
-  return Fbox('Monthly income','<div class="paychart">'+bars+'</div>'+(small?Frow(esc(d.tax.year)+' earnings','',mnCash(mnIncomeTotal(d)))+Frow('Monthly average','',mnCash(mnIncomeTotal(d)==null?null:mnIncomeTotal(d)/p.length))+Fgo('All payouts','income'):''),'<span class="payread" aria-live="polite">'+label(x)+' &nbsp; '+mnCash(x[cur])+'</span>');
+  const bars=p.map(t=>`<button data-pay="${esc(t.key)}" aria-pressed="${x===t}" aria-label="${label(t)} · ${mnCash(t[cur])}"><i style="height:${100*t[cur]/max}%"></i><span>${monthName(t.key)}</span></button>`).join('');
+  return Fbox('Monthly income','<div class="paychart">'+bars+'</div>'+(small?Frow(esc(d.tax.year)+' earnings','',mnCash(mnIncomeTotal(d)))+Frow('Monthly average','',mnCash(mnIncomeTotal(d)==null?null:mnIncomeTotal(d)/p.length))+mnRecent(p)+Fgo('All payouts','income'):mnRecent(p)),'<span class="payread" aria-live="polite">'+label(x)+' &nbsp; '+mnCash(x[cur])+'</span>');
 }
 function mnIncome(d){
   const p=mnPayouts(d),cur=mnCurrency;
@@ -7030,10 +7123,7 @@ function mnIncome(d){
 function mnHistory(d){
   const h=(d.history||[]).filter(t=>Number.isFinite(t.net_worth_cad));
   if(h.length<2)return '';
-  const v=h.map(t=>t.net_worth_cad),min=Math.min(...v),span=Math.max(...v)-min;
-  const time=h.map(t=>Date.parse(t.date)),duration=time.at(-1)-time[0]||1;
-  const points=v.map((n,i)=>[4+492*(time[i]-time[0])/duration,108-96*(n-min)/(span||1)].join(',')).join(' ');
-  return `<svg viewBox="0 0 500 120" width="100%" role="img" aria-label="Net worth over time"><polyline fill="none" stroke="#a4dcbc" stroke-width="2.5" points="${points}"/></svg><div class="mn-line"><small>${dateLbl(h[0].date)}</small><small>${dateLbl(h.at(-1).date)}</small></div>`;
+  return mnLine('Net worth',h.map(t=>[t.date,t.net_worth_cad]))+`<div class="mn-line"><small>${dateLbl(h[0].date)}</small><small>${dateLbl(h.at(-1).date)}</small></div>`;
 }
 function mnDebits(d){
   const month=d.insights?.month||d.this_month.month;
@@ -7048,12 +7138,15 @@ function mnOverview(d){
       Frow('Cash & savings','',Famt(c))+Frow('Investments & crypto','',Famt(invested))+Frow('Tax reserve','',Famt(tx.reserve_cad))+Frow('Debt','',Famt(-owed)),Fgo('Accounts','accounts')),mnTrend(d,true))+
     Fpair(Fbox('Cash & savings','<div class="fnumber">'+Famt(c)+'</div><small>Excludes tax reserve and investments</small>'+
       (owed?'<div class="fcompare">'+Fbar(ratio)+'<div>'+Math.min(100,ratio)+'% of debt covered</div></div>':'')+
-      Frow('Cards & loans','',Famt(owed))+Frow(c<owed?'Shortfall':'Cash after repayment','',Famt(Math.abs(c-owed))),Fgo('Cards','cards')),mnDebits(d));
+      Frow('Cards & loans','',Famt(owed))+Frow(c<owed?'Shortfall':'Cash after repayment','',Famt(Math.abs(c-owed))),Fgo('Cards','cards')),mnDebits(d))+mnGoal(d);
 }
 function mnActivity(d){
   const prev=(d.months||[]).filter(x=>x.month!==d.this_month.month&&x.spent!=null).slice(-3);
   const max=Math.max(1,...prev.map(t=>t.spent));
-  const earlier=Fbox('Earlier estimates',prev.map(x=>Frow(mnLabel(x.month),x.month.slice(0,4),Famt(x.spent))+Fbar(x.spent/max*100)).join('')||'<small>No earlier estimates</small>');
+  const earlier=Fbox('Past spending',prev.length?prev.map(x=>{
+    const gaps=/stale|incomplete|offline|link error|not linked|missing/i.test(x.note||'');
+    return Frow(mnLabel(x.month)+' '+esc(x.month.slice(0,4)),gaps?'Partial record · sync gaps':'Saved monthly estimate',Famt(x.spent))+Fbar(x.spent/max*100);
+  }).join('')+'<small class="fsource">Monthly logs may cover different accounts than bank debits.</small>':'<small>No earlier months logged</small>');
   return Fpair(mnDebits(d),earlier)+Ftransactions(d);
 }
 function mnPayAmount(p){
@@ -7122,16 +7215,18 @@ function mnSource(a){
   const days=Math.round((Date.parse(new Date().toLocaleDateString('sv-SE',{timeZone:'America/Los_Angeles'}))-Date.parse(a.balance_date))/86400000);
   return esc(a.source)+' · '+esc(a.balance_date)+(days>1?' · '+days+' days old':'');
 }
+function mnCardArt(a){
+  if(/cobalt/i.test(a.name))return '<img class="card-art" src="https://icm.aexp-static.com/Internet/internationalcardshop/en_ca/images/cards/American_Express_Cobalt_Card.png" referrerpolicy="no-referrer" alt="American Express Cobalt">';
+  return `<div class="card-art card-generic"><b>${esc(a.institution)}</b><span>${/visa/i.test(a.name)?'VISA':''}</span></div>`;
+}
 function mnCards(d){
   return '<div class="grid g2">'+d.accounts.filter(a=>a.type==='credit').map((a,i)=>{
     const payment=d.insights?.statements?.find(x=>x.account===a.name&&x.currency===a.currency)?.last_recorded_payment;
     const b=a.statement||{},fmt=v=>moneyFmt(v,a.currency), series=a.trend||[];
-    const vs=series.map(x=>x[1]),lo=Math.min(...vs),hi=Math.max(...vs);
-    const points=vs.map((v,j)=>[j*300/Math.max(1,vs.length-1),54-48*(v-lo)/(hi-lo||1)].join(',')).join(' ');
     return `<article class="card mn-plastic" style="--ink:${i%2?'#a4dcbc':'#edb08b'}">
-      <h3>${esc(a.name)} <span class="h3sub">${esc(a.institution)}</span></h3>
-      <div class="bd-cap">Balance · ${mnSource(a)}</div><div class="bd-big">${fmt(a.balance)}</div>
-      ${vs.length>1?`<svg viewBox="0 0 300 60" preserveAspectRatio="none" width="100%" height="68" role="img" aria-label="Recorded balances"><polyline points="${points}" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+      <div class="card-top">${mnCardArt(a)}<div><h3>${Fname(a.name)}</h3>
+      <div class="bd-cap">Balance · ${mnSource(a)}</div><div class="bd-big">${fmt(a.balance)}</div></div></div>
+      ${series.length>1?mnLine('Recorded balances',series,a.currency,true)+`
       <div class="mn-line bd-cap"><span>${dateLbl(series[0][0])}</span>Recorded balances<span>${dateLbl(series.at(-1)[0])}</span></div>`:''}
       <hr><div class="mn-line"><b>${b.statement_date?'Statement · '+esc(b.statement_date):'Statement needed'}</b><b>${fmt(b.statement_balance)}</b></div>
       <div class="mn-line"><span>Last recorded payment</span><b>${payment?esc(payment.date)+' · '+fmt(payment.amount):'None recorded'}</b></div>
@@ -7141,31 +7236,62 @@ function mnCards(d){
       </article>`;
   }).join('')+'</div>';
 }
+let mnSubTab='active';
+function mnSubGroup(u){return ['active','review'].includes(u.status)?u.status:'hidden'}
 function mnSubs(d){
-  const all=[...(d.subscriptions||[]),...(d.insights?.review||[])], active=all.filter(u=>u.status==='active'), review=all.filter(u=>u.status==='review');
-  const yearly=u=>u.amount*({monthly:12,weekly:52,annual:1,quarterly:4}[u.cadence]);
-  const totals=[...new Set(active.map(u=>u.currency))].map(c=>{
-    const list=active.filter(u=>u.currency===c),sum=list.reduce((t,u)=>t+yearly(u),0);
-    return `<div class="card"><div class="bd-cap">Monthly equivalent · ${list.length} confirmed</div><div class="bd-big">${moneyFmt(sum/12,c)}</div><div class="bd-cap">${moneyFmt(sum,c)} per year</div>
-    ${list.sort((a,b)=>yearly(b)-yearly(a)).map(u=>`<div class="mn-line"><b>${esc(u.merchant)}</b>${moneyFmt(u.amount,c)} / ${esc(u.cadence)}</div><div class="mn-bar"><b style="width:${yearly(u)*100/sum}%;background:var(--accent)"></b></div><div class="bd-cap">${esc(u.account)} · Paid ${esc(u.last_paid)} · ${u.next_due?'Renewal '+esc(u.next_due):'Renewal unknown'}</div>`).join('')}</div>`;
-  }).join('');
-  return `<div class="mn-stack">${totals||'<div class="card"><h3>No confirmed subscriptions yet</h3>Recurring charges from linked accounts appear below for review.</div>'}
-    ${d.insights?.upcoming?.length?`<div class="card"><h3>Next 30 days · dated renewals</h3>${d.insights.upcoming.map(u=>`<div class="mn-line"><div><b>${esc(u.merchant)}</b><div class="bd-cap">${esc(u.next_due)} · ${esc(u.account)}</div></div><b>${moneyFmt(u.amount,u.currency)}</b></div>`).join('')}</div>`:''}
-    ${review.length?`<div class="card"><h3>Review · excluded from totals</h3>${review.map(u=>mnPick(u,all.indexOf(u))).join('')}</div>`:''}
-    <div class="card"><h3>Optional CSV check</h3><p class="bd-cap">Choose one account’s posted CSV with at least two billing cycles. Only selected items are saved. This does not update balances.</p>
+  const all=[...(d.subscriptions||[]),...(d.insights?.review||[])];
+  const active=all.filter(u=>u.status==='active');
+  const costs=active.map(u=>mnConvert(u.amount,u.currency)*({monthly:12,annual:1,quarterly:4,weekly:52}[u.cadence]||0));
+  const annual=costs.reduce((s,n)=>s+n,0);
+  const next=active.filter(u=>u.next_due&&u.next_due>=todayKey()).sort((a,b)=>a.next_due.localeCompare(b.next_due))[0];
+  const tabs=[['active','Active'],['review','Review'],['hidden','Hidden']];
+  return `<div class="sub-summary ftri">
+    <div class="fmetric"><small>Monthly average</small><strong>${mnCash(annual/12)}</strong><small>${active.length} active</small></div>
+    <div class="fmetric"><small>Annual cost</small><strong>${mnCash(annual)}</strong><small>At current prices</small></div>
+    <div class="fmetric"><small>Next renewal</small><strong>${next?dateLbl(next.next_due):'—'}</strong><small>${next?esc(next.merchant)+' · '+Famt(next.amount,next.currency):'No date recorded'}</small></div>
+  </div>
+  <section class="fbox sub-hub">
+    <div class="sub-tools"><div class="seg">${tabs.map(([k,label])=>`<button data-subtab="${k}">${label} <span>${all.filter(u=>mnSubGroup(u)===k).length}</span></button>`).join('')}</div>
+    <input type="search" id="mn-search" aria-label="Search subscriptions" placeholder="Search subscriptions"></div>
+    <small id="mn-hint"></small><div id="mn-list"></div><div role="status" id="mn-status"></div>
+  </section><details class="flag"><summary>Check a bank CSV</summary><p class="bd-cap">Choose two or more billing cycles. Only charges you track are saved.</p>
     <div class="mn-inputs"><select aria-label="Account" id="mn-ac">${d.accounts.map((a,i)=>`<option value="${i}">${esc(a.name)} · ${esc(a.currency)}</option>`).join('')}</select>
     <select aria-label="Date format" id="mn-date"><option value="MDY">MM/DD/YYYY or ISO</option><option value="DMY">DD/MM/YYYY or ISO</option></select>
     <select aria-label="Charge sign" id="mn-sign"><option value="-">Negative charges</option><option value="+">Positive charges</option></select>
     <input aria-label="CSV" type="file" accept=".csv" id="mn-file"><button class="btn" id="mn-scan">Preview</button></div><div id="mn-preview"></div>
-    </div><div role="status" id="mn-status"></div></div>`;
+    </details>`;
 }
-function mnPick(u,i){
-  return `<div class="mn-line"><div><b>${esc(u.merchant)}</b><div class="bd-cap">${esc(u.account)} · ${moneyFmt(u.amount,u.currency)} · ${esc(u.cadence)} · ${esc(u.last_paid)}</div></div><button class="btn" data-confirm="${i}">Track</button></div>`;
+function mnPick(u,i,csv=false){
+  const active=u.status==='active',hidden=mnSubGroup(u)==='hidden';
+  const action=(status,label)=>`<button class="btn btn-sm" data-confirm="${i}" data-status="${status}">${label}</button>`;
+  return `<div class="sub-row">
+    <span class="sub-logo" aria-hidden="true">${esc(u.merchant.trim().slice(0,1).toUpperCase())}</span>
+    <div class="sub-who"><strong>${esc(u.merchant)}</strong><small>${Fname(u.account)} · ${active&&u.next_due&&u.next_due>=todayKey()?'Renews '+dateLbl(u.next_due):'Last paid '+dateLbl(u.last_paid)}</small></div>
+    <div class="sub-cost">${moneyFmt(u.amount,u.currency)}<small>${esc(u.cadence)}</small></div>
+    <div class="sub-actions">${active?'':action('active',hidden?'Restore':'Track')}${!hidden&&!csv?action('ignored','Hide'):''}</div>
+  </div>`;
+}
+function mnSubList(el,all){
+  const search=el.querySelector('#mn-search');
+  const render=()=>{
+    const query=search.value.trim().toLowerCase();
+    el.querySelectorAll('[data-subtab]').forEach(b=>{
+      const on=b.dataset.subtab===mnSubTab;
+      b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
+      b.onclick=()=>{mnSubTab=b.dataset.subtab;search.value='';render()};
+    });
+    el.querySelector('#mn-hint').textContent=({active:'Only active subscriptions count toward your totals.',review:'Possible recurring charges. Track the ones you recognize.',hidden:'Hiding a charge leaves billing unchanged.'})[mnSubTab];
+    const list=all.map((u,i)=>({u,i})).filter(({u})=>mnSubGroup(u)===mnSubTab&&(u.merchant+' '+u.account).toLowerCase().includes(query));
+    list.sort((a,b)=>(a.u.next_due||'9999').localeCompare(b.u.next_due||'9999')||a.u.merchant.localeCompare(b.u.merchant));
+    el.querySelector('#mn-list').innerHTML=list.map(({u,i})=>mnPick(u,i)).join('')||'<div class="bd-empty">'+(query?'No matches':mnSubTab==='review'?'All caught up':mnSubTab==='hidden'?'No hidden charges':'No active subscriptions')+'</div>';
+  };
+  search.oninput=render;render();
 }
 function mnBind(el,d){
   const find=id=>el.querySelector('#mn-'+id), all=[...(d.subscriptions||[]),...(d.insights?.review||[])];
   let preview=[];
   if(!find('scan'))return;
+  mnSubList(el,all);
   for(const id of ['ac','date','sign','file'])find(id).onchange=()=>{preview=[];find('preview').innerHTML='';};
   find('scan').onclick=async()=>{
     const out=find('preview'), file=find('file').files[0];
@@ -7173,20 +7299,20 @@ function mnBind(el,d){
       if(!file||file.size>5000000)throw Error('Choose a CSV under 5 MB.');
       const {candidates}=await import('/recurring.js');
       preview=candidates(await file.text(),d.accounts[+find('ac').value],find('date').value,find('sign').value==='+');
-      out.innerHTML=preview.map((u,i)=>mnPick(u,i+all.length)).join('')||'No repeat charges matched. Check the date format and charge sign.';
+      out.innerHTML=preview.map((u,i)=>mnPick(u,i+all.length,true)).join('')||'No repeat charges matched. Check the date format and charge sign.';
     }catch(e){out.textContent=e.message;}
   };
   el.onclick=async e=>{
     const button=e.target.closest('[data-confirm]');
-    if(!button)return;
-    button.disabled=true;
+    if(!button||el.dataset.saving)return;
+    button.disabled=true;el.dataset.saving='1';
     const item=[...all,...preview][+button.dataset.confirm];
     try{
-      const result=await fetch('/api/life?view=money',{method:'POST',headers:{'content-type':'application/json','x-moos-secret':mediaSecret()},body:JSON.stringify({subscriptions:[{...item,status:'active'}]})});
+      const result=await fetch('/api/life?view=money',{method:'POST',headers:{'content-type':'application/json','x-moos-secret':mediaSecret()},body:JSON.stringify({subscriptions:[{...item,status:button.dataset.status}]})});
       if(!result.ok)throw Error();
       delete _life.money;
       if(currentView==='money') renderMoney();
-    }catch{find('status').textContent='Could not verify save. Refresh before retrying.';}
+    }catch{find('status').textContent='Could not save. Please retry.';button.disabled=false;}finally{delete el.dataset.saving;}
   };
 }
 function mnAccounts(d){
@@ -7266,9 +7392,9 @@ function moneyHTML(d){
   return ({overview:mnOverview,income:mnIncome,activity:mnActivity,bank:mnBank,cards:mnCards,subscriptions:mnSubs,tax:mnTax,accounts:mnAccounts}[mnTab]||mnOverview)(d);
 }
 function renderMoney(){
-  const tabs=[['overview','Overview'],['activity','Spending'],['income','Income'],['cards','Cards'],['subscriptions','Subscriptions'],['tax','Tax'],['accounts','Accounts'],['bank','Bank sync']];
+  const tabs=[['overview','Overview'],['activity','Spending'],['income','Income'],['cards','Cards'],['subscriptions','Subscriptions'],['tax','Tax'],['accounts','Accounts']];
   main.innerHTML=`<div class="view finance"><div class="head"><h2 class="sec">Money</h2>
-    <div class="seg fx-toggle" role="group" aria-label="Display currency">${['CAD','USD'].map(c=>`<button data-currency="${c}" aria-pressed="${c===mnCurrency}" class="${c===mnCurrency?'on':''}">${c}</button>`).join('')}</div></div>
+    <div class="money-tools"><div class="seg fx-toggle" role="group" aria-label="Display currency">${['CAD','USD'].map(c=>`<button data-currency="${c}" aria-pressed="${c===mnCurrency}" class="${c===mnCurrency?'on':''}">${c}</button>`).join('')}</div><button class="bank-gear" data-mt="bank" aria-label="Bank sync settings" title="Bank sync settings" aria-pressed="${mnTab==='bank'}"><svg class="lucide lucide-settings" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /> </svg> </button></div></div>
     <div class="fnav">${tabs.map(([k,l])=>`<button aria-pressed="${mnTab===k}" data-mt="${k}">${l}</button>`).join('')}</div>
     <div id="mn"><div class="bd-empty">Loading…</div></div><small class="fx-note"></small></div>`;
   const nav=main.querySelector('.fnav'),active=nav.querySelector('[aria-pressed=true]');
@@ -7282,16 +7408,14 @@ function renderMoney(){
       note.textContent=(mnTab==='income'?'USD payouts use payment-date rates.':'')+
         (mnTab==='income'?'':mnFX.estimated?'Estimated exchange rates':mnFX.date?'Exchange rates · '+dateLbl(mnFX.date):'');
       if(mnTab==='activity')mnBindActivity(el);
-      el.querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{
-        mnSelectedMonth=b.dataset.pay;paint(d);
-        el.querySelector('[data-pay][aria-pressed=true]')?.focus({preventScroll:true});
-      });
+      mnInspect(el,d);
       main.querySelectorAll('[data-currency]').forEach(b=>b.onclick=()=>{
         if(b.dataset.currency===mnCurrency)return;
         mnCurrency=b.dataset.currency;
         try{localStorage.setItem('os:currency',mnCurrency)}catch{}
         main.querySelectorAll('[data-currency]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b))});
         if(mnTab==='subscriptions'||mnTab==='bank'){
+          if(mnTab==='subscriptions'){const t=document.createElement('template');t.innerHTML=mnSubs(d);el.querySelector('.sub-summary').replaceWith(t.content.querySelector('.sub-summary'));}
           el.querySelectorAll('[data-fx-value]').forEach(span=>{
             const value=Number(span.dataset.fxValue),unit=span.dataset.fxUnit;
             span.innerHTML=Famt(value,unit)+mnOriginal(value,unit);

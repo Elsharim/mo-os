@@ -33,3 +33,20 @@ test('currency preference preserves payout rates and groups earnings by month',(
   assert.match(result.us,/\$320\.00/);
   assert.equal(JSON.stringify(data),before);
 });
+
+test('recent income uses the last three months and the net worth target stays fixed in CAD',()=>{
+  const src=script.slice(script.indexOf('let mnTab='),script.indexOf('function renderMoney()'));
+  const result=runInNewContext(src+`
+    mnFX={rates:{CAD:1,USD:2}};
+    const rows=[900,200,300,400].map((CAD,i)=>({key:'2026-0'+(i+1),CAD,USD:CAD/2}));
+    const recent=mnRecent(rows),goal=mnGoal({net_worth_cad:25000});
+    mnCurrency='USD';
+    returnValues=[recent,goal,mnRecent(rows),mnGoal({net_worth_cad:25000}),mnSubGroup({status:'ignored'})];
+  `,{location:{},window:{addEventListener(){}},esc:String,returnValues:null});
+  assert.match(result[0],/300\.00/);
+  assert.match(result[1],/25\.0%/);
+  assert.match(result[2],/150\.00/);
+  assert.match(result[3],/50,000\.00 USD/);
+  assert.match(result[3],/25\.0%/);
+  assert.equal(result[4],'hidden');
+});
