@@ -655,25 +655,6 @@
   .mo-goal-live:hover .mo-goal-tap{opacity:1}
 
   /* GOAL TRANCE */
-  #trance{position:fixed;inset:0;z-index:6200;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    background:
-      radial-gradient(90% 60% at 50% 118%,rgba(255,122,71,.2),transparent 60%),
-      radial-gradient(60% 45% at 12% 8%,rgba(255,176,46,.08),transparent 65%),
-      radial-gradient(120% 90% at 50% -20%,#141416,#040405 72%);
-    animation:vmIn .5s ease both;cursor:pointer}
-  .tr-halo{position:fixed;left:50%;top:48%;width:min(1000px,120vw);height:80vh;transform:translate(-50%,-50%);pointer-events:none;
-    background:radial-gradient(45% 45% at 50% 50%,rgba(255,122,71,.13),transparent 70%);
-    animation:haloBreathe 8s ease-in-out infinite alternate}
-  .tr-x{position:absolute;top:22px;right:26px}
-  .tr-core{position:relative;z-index:2;text-align:center;max-width:min(860px,90vw);padding:0 24px}
-  .tr-cap{font-size:12px;letter-spacing:.34em;text-transform:uppercase;color:rgba(255,122,71,.9);font-weight:700;animation:vmRise .8s ease both}
-  .tr-goal{font-family:var(--display);font-size:clamp(30px,6vw,64px);font-weight:700;letter-spacing:-.02em;line-height:1.08;margin:16px 0 40px;
-    background:linear-gradient(100deg,#fff,rgba(255,176,46,.92));-webkit-background-clip:text;background-clip:text;color:transparent;
-    animation:vmRise 1.1s .2s ease both;text-shadow:0 0 60px rgba(255,122,71,.2)}
-  .tr-line{min-height:2.4em;font-size:clamp(19px,2.8vw,30px);font-weight:500;line-height:1.4;color:rgba(255,255,255,.92);letter-spacing:-.01em}
-  .tr-line span{opacity:0;display:inline-block;animation:vmWord .7s cubic-bezier(.2,.8,.2,1) both}
-  .tr-progress{position:absolute;bottom:0;left:0;width:100%;height:3px;background:rgba(255,255,255,.06);z-index:2}
-  .tr-progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));width:0;transition:width 1.2s ease;box-shadow:0 0 12px rgba(255,122,71,.6)}
   .mo-goal-big{font-family:var(--display);font-size:clamp(22px,3vw,30px);font-weight:700;letter-spacing:-.02em;margin-top:6px;line-height:1.25;
     background:linear-gradient(95deg,var(--text),rgba(255,176,46,.85));-webkit-background-clip:text;background-clip:text;color:transparent}
   .mo-goal-cd{text-align:center;flex:0 0 auto;min-width:132px;padding:14px 22px;border-radius:14px;background:rgba(255,122,71,.09);border:1px solid rgba(255,122,71,.28)}
@@ -5640,14 +5621,16 @@ function openGoalTrance(){
   lines.push('Now go take it.');
   const el=document.createElement('div');
   el.id='trance';
+  const text=g.text.trim();
+  const lead=text.match(/^(.{12,88}?[.!?])\s+/)?.[1]||text;
+  const rest=text.slice(lead.length).trim();
   el.innerHTML=`
-    <div class="wr-amb">${[1,2,3,4,5,6].map(i=>`<span class="wr-ember e${i}"></span>`).join('')}</div>
-    <div class="tr-halo"></div>
     <button class="vm-x tr-x" title="Come back">×</button>
     <div class="tr-core">
       <div class="tr-cap">${esc(g.label||'Goal')}</div>
-      <div class="tr-goal">${esc(g.text)}</div>
-      <div class="tr-line" id="tr-line"></div>
+      <div class="tr-goal">${esc(lead)}</div>
+      ${rest?'<div class="tr-detail">'+esc(rest)+'</div>':''}
+      <div class="tr-line" id="tr-line">${lines.map(line=>'<span>'+esc(line)+'</span>').join('')}</div>
     </div>
     <div class="tr-progress"><div class="tr-progress-fill" id="tr-fill"></div></div>`;
   document.body.appendChild(el);
@@ -5659,7 +5642,8 @@ function openGoalTrance(){
   const show=()=>{
     if(tranceIdx>=lines.length){closeTrance();return;}
     const words=lines[tranceIdx].split(' ');
-    lineEl.innerHTML=words.map((w,i)=>`<span style="animation-delay:${120+i*90}ms">${esc(w)}</span>`).join(' ');
+    lineEl.querySelector('.shown')?.classList.remove('shown');
+    lineEl.children[tranceIdx].classList.add('shown');
     fill.style.width=Math.round((tranceIdx+1)/lines.length*100)+'%';
     tranceIdx++;
     const dwell=Math.max(4200,1600+words.length*520);
@@ -5719,8 +5703,7 @@ function openSlides(slides,i,paused=false){
   el.innerHTML=`
     <div class="vm-stage"></div>
     <div class="vm-scrim"></div>
-    <div class="vm-cap"></div>
-    <div class="vm-goal"></div>
+    <div class="vm-copy"><div class="vm-cap"></div><div class="vm-goal"></div></div>
     <div class="vm-music">
       <button class="vm-music-btn ${musicOn?'on':''}" id="vm-music-btn" title="Music"><svg class="lucide lucide-music-2" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m19 6-5.2-3.9a.5.5 0 0 0-.8.4V18" /> <circle cx="9" cy="18" r="4" /> </svg>  Music</button>
       <div class="vm-tracks">${MUSIC_TRACKS.map((t,i)=>`<button class="vm-track ${musicOn&&i===musicIdx?'on':''}" data-vm-track="${i}">${esc(t.name)}</button>`).join('')}
@@ -7219,6 +7202,17 @@ function mnCardArt(a){
   if(/cobalt/i.test(a.name))return '<img class="card-art" src="https://icm.aexp-static.com/Internet/internationalcardshop/en_ca/images/cards/American_Express_Cobalt_Card.png" referrerpolicy="no-referrer" alt="American Express Cobalt">';
   return `<div class="card-art card-generic"><b>${esc(a.institution)}</b><span>${/visa/i.test(a.name)?'VISA':''}</span></div>`;
 }
+function mnBalanceHistory(series,currency){
+  const rows=series.filter(([,v])=>Number.isFinite(v)).sort(([a],[b])=>a.localeCompare(b));
+  if(rows.length<2)return '';
+  const [start,first]=rows[0],[end,last]=rows.at(-1);
+  const diff=Math.round((last-first)*100)/100;
+  const change=diff===0?'No change':Famt(Math.abs(diff),currency)+(diff>0?' more owed':' less owed');
+  const point=(date,v)=>'<div><small>'+dateLbl(date)+'</small>'+Famt(v,currency)+'</div>';
+  return (rows.length>=5?mnLine('Amount owed',rows,currency,true):'')+
+    '<div class="card-history">'+point(start,first)+
+    '<span>'+change+'</span>'+point(end,last)+'</div>';
+}
 function mnCards(d){
   return '<div class="grid g2">'+d.accounts.filter(a=>a.type==='credit').map((a,i)=>{
     const payment=d.insights?.statements?.find(x=>x.account===a.name&&x.currency===a.currency)?.last_recorded_payment;
@@ -7226,8 +7220,7 @@ function mnCards(d){
     return `<article class="card mn-plastic" style="--ink:${i%2?'#a4dcbc':'#edb08b'}">
       <div class="card-top">${mnCardArt(a)}<div><h3>${Fname(a.name)}</h3>
       <div class="bd-cap">Balance · ${mnSource(a)}</div><div class="bd-big">${fmt(a.balance)}</div></div></div>
-      ${series.length>1?mnLine('Recorded balances',series,a.currency,true)+`
-      <div class="mn-line bd-cap"><span>${dateLbl(series[0][0])}</span>Recorded balances<span>${dateLbl(series.at(-1)[0])}</span></div>`:''}
+      ${mnBalanceHistory(series,a.currency)}
       <hr><div class="mn-line"><b>${b.statement_date?'Statement · '+esc(b.statement_date):'Statement needed'}</b><b>${fmt(b.statement_balance)}</b></div>
       <div class="mn-line"><span>Last recorded payment</span><b>${payment?esc(payment.date)+' · '+fmt(payment.amount):'None recorded'}</b></div>
       <div class="mn-line"><span>Due date</span><b>${esc(b.due_date||'Unverified')}</b></div>
