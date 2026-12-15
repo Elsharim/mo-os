@@ -373,3 +373,9 @@ body:has(#trance){overflow:hidden}
 #vision-modal .vm-toggle:focus:not(:focus-visible){outline:none}
 @media(max-height:550px){#vision-modal:not(.reading){padding-block:16px 66px;padding-inline:19vw;gap:8px}#vision-modal .vm-copy .vm-cap{font-size:18px}}
 .mn-plastic{container-type:inline-size}
+
+.mn-cols .card h3.bank-head{justify-content:flex-start;align-items:center;gap:12px;overflow-wrap:anywhere}
+.mn-cols .bank-head .h3sub{display:block;margin-top:3px;font-variant-numeric:tabular-nums}
+.bank-logo{width:36px;height:36px;flex:none;border-radius:9px;object-fit:contain}
+.bank-wealthsimple{background:#f5f2eb}
+.bank-rbc{background:#073779;padding:3px}

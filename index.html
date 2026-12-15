@@ -7308,12 +7308,17 @@ function mnBind(el,d){
     }catch{find('status').textContent='Could not save. Please retry.';button.disabled=false;}finally{delete el.dataset.saving;}
   };
 }
+function mnBankLogo(inst){
+  const key=inst.trim().toLowerCase();
+  const icon=['wealthsimple','wise','td','rbc','amex'].includes(key)?key:key==='american express'?'amex':null;
+  return icon?'<img class="bank-logo bank-'+icon+'" src="/banks/'+icon+'.png" width="36" height="36" alt="">':'';
+}
 function mnAccounts(d){
   const {byInst,instSum,instOrder}=mnParts(d);
   if(!d.as_of)return '<div class="card"><div class="mn-empty">No balances yet. Tell Grok <b>"log my balances"</b>.</div></div>';
   return `<div class="bd-cap" style="margin:-6px 0 14px">Snapshot · ${dateLbl(d.as_of)}</div>
     <button class="btn" data-mntab="bank" style="margin-bottom:16px">Bank sync · ${esc(d.bank_feed?.status||'off')} →</button>
-    <div class="mn-cols">${instOrder.filter(inst=>byInst[inst].some(a=>a.cad)).map(inst=>`<div class="card" style="margin-bottom:16px"><h3>${esc(inst)} <span class="h3sub">${Famt(instSum(inst))}</span></h3>${byInst[inst].filter(a=>a.cad).sort((a,b)=>b.cad-a.cad).map(a=>`<div class="mn-acc ${['credit','loan'].includes(a.type)?'neg':''}"><div><div class="n">${esc(a.name)}</div><div class="i">${esc(TYPE_LBL[a.type]||a.type)} · ${mnSource(a)}</div></div><div class="b">${['credit','loan'].includes(a.type)?'-':''}${moneyFmt(a.balance,a.currency)}${''}</div></div>`).join('')}</div>`).join('')}</div>`;
+    <div class="mn-cols">${instOrder.filter(inst=>byInst[inst].some(a=>a.cad)).map(inst=>`<div class="card" style="margin-bottom:16px"><h3 class="bank-head">${mnBankLogo(inst)}<span>${esc(inst)}<span class="h3sub">${Famt(instSum(inst))}</span></span></h3>${byInst[inst].filter(a=>a.cad).sort((a,b)=>b.cad-a.cad).map(a=>`<div class="mn-acc ${['credit','loan'].includes(a.type)?'neg':''}"><div><div class="n">${esc(a.name)}</div><div class="i">${esc(TYPE_LBL[a.type]||a.type)} · ${mnSource(a)}</div></div><div class="b">${['credit','loan'].includes(a.type)?'-':''}${moneyFmt(a.balance,a.currency)}${''}</div></div>`).join('')}</div>`).join('')}</div>`;
 }
 window.addEventListener('hashchange',()=>{
   if(location.hash==='#bank-sync'&&S&&cryptoKey){mnTab='bank';currentView='money';setActiveNav('money');renderMoney();}
