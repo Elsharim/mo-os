@@ -157,7 +157,7 @@ module.exports = async function (KEY) {
     if (n) {
       a.title = n.label + " · " + n.main;
       a.message = (n.sides.length ? "+ " + n.sides.join(" + ") + "\n" : "") + n.cal + " cal · " + n.pro + "g protein" + (n.tip ? "\n" + n.tip : "") + "\n\n" + today;
-      a.addAction("✓ Eaten"); a.addAction("Ate something else"); a.addAction("Skip this meal"); a.addAction("Undo last");
+      a.addAction("✓ Eaten"); a.addAction("Other"); a.addAction("Skip this meal"); a.addAction("Undo last");
     } else { a.title = "All 4 meals done"; a.message = today; a.addAction("Undo last"); }
     a.addCancelAction("Close");
     const i = await a.present(); if (i < 0) return;
