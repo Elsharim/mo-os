@@ -29,3 +29,8 @@ test('back-to-back calls push the meal after both', () => {
 test('1:30 AM still belongs to the day before', () => {
   assert.equal(foodClock(Date.parse('2026-12-20T09:30:00Z')).date, '2026-12-19');
 });
+test('long blocks and meal events are not calls', () => {
+  const now = Date.parse('2026-12-19T09:12:00Z');
+  const r = fitAroundCalls(now, now, [{ title: 'No calls before 1 PM PT (blocked)', start_iso: '2026-12-19T08:00:00Z', end_iso: '2026-12-19T18:00:00Z' }, { title: 'food', start_iso: '2026-12-19T09:00:00Z', end_iso: '2026-12-19T09:45:00Z' }]);
+  assert.equal(r.at, now);
+});

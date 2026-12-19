@@ -111,10 +111,12 @@ export function slotTimes(date, states, offMin) {
   });
 }
 
-const busyRe = /^busy$|sleep|lights out|^focus|do not book/i;
+// Not calls: blocks, sleep, meals, gym. Anything over 3 hours is a block, not a call.
+const busyRe = /^busy$|sleep|lights out|^focus|do not book|block|\bfood\b|lunch|dinner|breakfast|\beat\b|meal|gym|workout|break/i;
+const isCall = (e) => e.start_iso && !busyRe.test(e.title || '') && (!e.end_iso || Date.parse(e.end_iso) - Date.parse(e.start_iso) <= 3 * 36e5);
 // Move the meal off a call: eat before it when there is room, otherwise right after it (chaining back-to-back calls).
 export function fitAroundCalls(atMs, nowMs, events) {
-  const evs = (events || []).filter((e) => e.start_iso && !busyRe.test(e.title || ''))
+  const evs = (events || []).filter(isCall)
     .map((e) => ({ title: e.title, s: Date.parse(e.start_iso), e: e.end_iso ? Date.parse(e.end_iso) : Date.parse(e.start_iso) + 30 * 6e4 }))
     .filter((e) => e.e > nowMs).sort((a, b) => a.s - b.s);
   let t = Math.max(atMs, nowMs), reason = null, pushed = false;
@@ -149,7 +151,7 @@ export function buildMealView({ date, day, skips, targets, nowMs = Date.now(), e
       tip: fit.reason || (status === 'late' ? `Planned for ${next0.target_label}. Eat it now, the rest of the day moves later.` : null)
     };
   }
-  const evs = (events || []).filter((e) => e.start_iso && !busyRe.test(e.title || '') && Date.parse(e.start_iso) > nowMs).sort((a, b) => Date.parse(a.start_iso) - Date.parse(b.start_iso));
+  const evs = (events || []).filter((e) => isCall(e) && Date.parse(e.start_iso) > nowMs).sort((a, b) => Date.parse(a.start_iso) - Date.parse(b.start_iso));
   const nc = evs[0];
   return {
     date, day_name: DAY_NAMES[dowOf(date)],
