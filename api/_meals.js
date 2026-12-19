@@ -148,7 +148,7 @@ export function buildMealView({ date, day, skips, targets, nowMs = Date.now(), e
     next = {
       slot: next0.n, label: next0.label, title: next0.title, main: next0.main, sides: next0.sides, cal: next0.cal, pro: next0.pro,
       at: new Date(fit.at).toISOString(), at_label: inMin <= 0 ? 'Now' : clock12(fit.at), in_min: Math.max(0, inMin), status,
-      tip: fit.reason || (status === 'late' ? `Was due ${next0.target_label}. Eat it now, the day shifts.` : null)
+      tip: fit.reason || null
     };
   }
   const evs = (events || []).filter((e) => isCall(e) && Date.parse(e.start_iso) > nowMs).sort((a, b) => Date.parse(a.start_iso) - Date.parse(b.start_iso));
