@@ -95,8 +95,11 @@ export default async function handler(req, res) {
       if (req.method !== 'POST') { res.status(200).json(await mealView({ events })); return; }
       let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b || '{}'); } catch (_) { b = {}; } }
       const a = { slot: b && b.slot, portion: b && b.portion };
-      const r = b && b.action === 'skip' ? await mealSkip(a) : b && b.action === 'undo' ? await mealUndo(a) : b && b.action === 'done' ? await mealDone({ ...a, by: 'phone' }) : null;
+      const ate = b && b.action === 'other' ? String(b.ate || '').trim().slice(0, 200) : '';
+      if (b && b.action === 'other' && !ate) { res.status(400).json({ error: 'Say what you ate.' }); return; }
+      const r = ate ? await mealSkip({ ...a, ate }) : b && b.action === 'skip' ? await mealSkip(a) : b && b.action === 'undo' ? await mealUndo(a) : b && b.action === 'done' ? await mealDone({ ...a, by: 'phone' }) : null;
       if (!r) { res.status(400).json({ error: 'action must be done, skip or undo' }); return; }
+      if (ate && r.skipped) await leaveNote({ from: 'claude', to: 'grok', topic: 'meal-other', text: `For Brock: Mo tapped "ate something else" on his phone widget. Instead of planned meal ${r.skipped} (${r.main}) he ate: ${ate}. The slot is already marked, do not call meal_done or meal_skip. Log what he ate with log_food (his food date, realistic estimates).` }).catch(() => null);
       r.view = await mealView({ events });
       res.status(200).json(r);
     } catch (e) { res.status(400).json({ error: String((e && e.message) || e) }); }

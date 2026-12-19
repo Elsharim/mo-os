@@ -157,14 +157,16 @@ module.exports = async function (KEY) {
     if (n) {
       a.title = n.label + " · " + n.main;
       a.message = (n.sides.length ? "+ " + n.sides.join(" + ") + "\n" : "") + n.cal + " cal · " + n.pro + "g protein" + (n.tip ? "\n" + n.tip : "") + "\n\n" + today;
-      a.addAction("✓ Eaten"); a.addAction("Ate half"); a.addAction("Skip this meal"); a.addAction("Undo last");
+      a.addAction("✓ Eaten"); a.addAction("Ate something else"); a.addAction("Skip this meal"); a.addAction("Undo last");
     } else { a.title = "All 4 meals done"; a.message = today; a.addAction("Undo last"); }
     a.addCancelAction("Close");
     const i = await a.present(); if (i < 0) return;
-    const pick = n ? ["done", "half", "skip", "undo"][i] : "undo";
-    let r; try { r = await call(pick === "half" ? { action: "done", portion: 0.5 } : { action: pick }); } catch (e) { r = { error: "Couldn't save. Try again." }; }
+    const pick = n ? ["done", "other", "skip", "undo"][i] : "undo";
+    let ate = "";
+    if (pick === "other") { const o = new Alert(); o.title = "What did you eat instead?"; o.addTextField("e.g. Chipotle bowl, double chicken"); o.addAction("Save"); o.addCancelAction("Cancel"); if ((await o.present()) < 0) return; ate = o.textFieldValue(0).trim(); if (!ate) return; }
+    let r; try { r = await call(pick === "other" ? { action: "other", ate } : { action: pick }); } catch (e) { r = { error: "Couldn't save. Try again." }; }
     const b = new Alert(), nv = r.view || {}, nn = nv.next, nt = nv.totals || t;
-    b.title = r.error ? "Not saved" : r.logged ? "Logged " + r.logged : r.skipped ? "Skipped " + r.skipped : r.undone ? "Undid " + r.undone : r.already ? r.message : "Done";
+    b.title = r.error ? "Not saved" : r.logged ? "Logged " + r.logged : r.skipped ? (r.ate ? "Got it, Brock will log it" : "Skipped " + r.skipped) : r.undone ? "Undid " + r.undone : r.already ? r.message : "Done";
     b.message = r.error || ((nn ? "Next: " + nn.label + " · " + nn.main + " at " + nn.at_label : "That's all 4 today.") + "\nToday " + fmt(nt.cal) + " / " + fmt(nt.target_cal) + " cal · " + nt.pro + "g");
     b.addCancelAction("OK"); await b.present();
   }
