@@ -12,6 +12,7 @@ import { logCalls, callsSummary, removeCalls } from './_work.js';
 import { readMirror, tasksOf, projectsOf, priOf, journalOf, disciplinesOf, goalsOf, summaryOf, applyToMirror, nameForId } from './_mirror.js';
 import { localDateISO } from './_health.js';
 import { calendarToday } from './_cal.js';
+import { mealView, mealDone, mealSkip, mealUndo, foodClock, tzOffsetString } from './_meals.js';
 import { weekView } from './life.js';
 import { leaveNote, readNotes } from './_notes.js';
 
@@ -157,6 +158,22 @@ const TOOLS = [{
     save_as: { type: 'string', description: 'Optional: save these items together as a named meal for next time' }
   }, required: ['date', 'items'] }
 }, {
+  name: 'next_meal',
+  description: "Mo's fixed 4-meal plan for today (America/Los_Angeles, the food day rolls over at 4 AM): which meal is next, its fridge label (like THU 2, Sharpie on the container), the side and drink that go with it, when to eat it around his calls, calories and protein confirmed so far, and the projected end of day if he eats the rest. Meals Brock logged by name with log_food count as done.",
+  inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'Optional YYYY-MM-DD food day. Default today.' } } }
+}, {
+  name: 'meal_done',
+  description: "Mark a planned meal eaten and log it with its label numbers (one entry per item, tagged with the slot). Default = the next meal. Safe to repeat: a slot that is already logged is never logged twice. Use this, not log_food, when he confirms a planned meal (✅). portion 0.5 when he ate half.",
+  inputSchema: { type: 'object', properties: { slot: { type: 'string', description: 'Optional: 1-4 or a label like THU 2. Default next meal.' }, portion: { type: 'number', description: 'Optional 0.1 to 1. Default 1.' }, date: { type: 'string', description: 'Optional YYYY-MM-DD food day.' } } }
+}, {
+  name: 'meal_skip',
+  description: 'Mark a planned meal skipped (nothing logged) so the plan moves on. Default = the next meal.',
+  inputSchema: { type: 'object', properties: { slot: { type: 'string' }, date: { type: 'string' } } }
+}, {
+  name: 'meal_undo',
+  description: 'Undo the latest meal_done or meal_skip (or a given slot): removes that slot\'s logged items or clears the skip.',
+  inputSchema: { type: 'object', properties: { slot: { type: 'string' }, date: { type: 'string' } } }
+}, {
   name: 'log_weight',
   description: 'Log a morning weigh-in. Pass lb (or kg) and his local date.',
   inputSchema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD local' }, lb: { type: 'number' }, kg: { type: 'number' } }, required: ['date'] }
@@ -259,6 +276,7 @@ const INSTRUCTIONS = [
   "FOOD COACH: Mo is bulking from 145 to 170 lbs. Use current food_plan.targets for base calories, weekly budget and protein, Monday to Sunday in America/Los_Angeles. Read food_and_weight if needed. Never substitute an old default for the saved target. His real problem is forgetting to eat when he is locked into calls. When he sends a food photo or text, log it right away with log_food (his local date), no questions unless something is truly ambiguous. Estimate realistically from visible portions; for restaurant or delivery food assume oil and bigger portions. If he names a saved meal, pass just the name. Weigh-ins go to log_weight. 'undo' or a correction = remove_food then log again.",
   "Reply format after logging, short, exactly like this:\n<one emoji> <meal name>\n<cal> cal · <protein>g protein\n\nToday  <cal so far> / <adjusted daily target> cal\nProtein  <g so far> / <daily protein target>g\n\n<one line: what to eat next and when, tied to his next call if you know his calendar>",
   "The adjusted daily target is food_plan.today.adjusted_daily_target on log_food and food_and_weight. It does not drop as he eats today. If today.provisional is true, the target and the week remaining use the prorated budget (base times logged days plus days left), not the full weekly goal, and you say it is provisional. If today.clamped or today.note is set, the one line tells him to spread the gap, and you never tell him to eat the raw uncapped number. Protein is daily: a high day does not cover a low day. Unlogged days are unlogged, not zero. Weight trend fields on food_and_weight stay as they are.",
+  "MEAL PLAN: Mo eats 4 planned meals a day, each container labelled with day + number (MON 1 … SUN 4). next_meal says which is next, its label, side and drink, and when to eat around his calls. When he confirms a planned meal (✅, 'ate it', 'done'), call meal_done, never log_food, so the widget and you never double log. ✅ on a half-eaten meal = meal_done with portion 0.5. ❌ = meal_skip. Undo = meal_undo. Off-plan food still goes to log_food. Before prompting him, read next_meal: skip the prompt if that meal is already done. Prompt with the label first, like: SAT 2 · Chili Crisp Noodles.",
   "Tone: like a sharp friend who knows nutrition. Plain words, no hype, no lectures, no em dashes. Praise only when earned (hit protein, new weight high). Never guilt him."
 ].join('\n\n');
 
@@ -412,6 +430,11 @@ async function editGoals(args) {
 const ok = (id, result) => ({ jsonrpc: '2.0', id, result });
 const err = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } });
 
+// Calendar for meal timing; the meal tools re-read the view with it after a write.
+async function mealEvents() { const c = await calendarToday(tzOffsetString(foodClock().offMin), 4).catch(() => null); return (c && c.events) || []; }
+async function withEvents(p) { const r = await p; if (r && r.view) r.view = await mealView({ date: r.view.date, events: await mealEvents() }); return r; }
+let full = false;
+
 async function handle(msg) {
   const { id, method, params } = msg || {};
   if (id === undefined || id === null) return null; // notification: no reply
@@ -429,7 +452,7 @@ async function handle(msg) {
     case 'tools/list': return ok(id, { tools: TOOLS });
     case 'tools/call': {
       const name = params && params.name;
-      if (!['task_card','edit_goals', 'week', 'projects', 'add_tasks', 'complete_tasks', 'delete_tasks', 'remove_log', 'list_tasks', 'update_tasks', 'read_journal', 'edit_journal', 'disciplines', 'tick', 'goals', 'summary', 'whoop', 'hevy', 'hevy_edit', 'write_journal', 'food_and_weight', 'log_food', 'log_weight', 'remove_food', 'set_food_targets', 'log_money', 'money', 'set_money_settings', 'log_payout', 'log_calls', 'calls', 'note_for_claude', 'notes_from_claude'].includes(name)) return err(id, -32602, 'Unknown tool: ' + name);
+      if (!['task_card','edit_goals', 'week', 'projects', 'add_tasks', 'complete_tasks', 'delete_tasks', 'remove_log', 'list_tasks', 'update_tasks', 'read_journal', 'edit_journal', 'disciplines', 'tick', 'goals', 'summary', 'whoop', 'hevy', 'hevy_edit', 'write_journal', 'food_and_weight', 'next_meal', 'meal_done', 'meal_skip', 'meal_undo', 'log_food', 'log_weight', 'remove_food', 'set_food_targets', 'log_money', 'money', 'set_money_settings', 'log_payout', 'log_calls', 'calls', 'note_for_claude', 'notes_from_claude'].includes(name)) return err(id, -32602, 'Unknown tool: ' + name);
       try {
         const args = (params && params.arguments) || {};
         if(name==='task_card'){
@@ -468,6 +491,14 @@ async function handle(msg) {
             ? JSON.stringify(await removeFood(args))
           : name === 'set_food_targets'
             ? JSON.stringify(await setTargets(args))
+          : name === 'next_meal'
+            ? JSON.stringify(await mealView({ date: args.date, events: await mealEvents() }))
+          : name === 'meal_done'
+            ? JSON.stringify(await withEvents(mealDone({ date: args.date, slot: args.slot, portion: args.portion, by: full ? 'brock' : 'widget' })))
+          : name === 'meal_skip'
+            ? JSON.stringify(await withEvents(mealSkip({ date: args.date, slot: args.slot })))
+          : name === 'meal_undo'
+            ? JSON.stringify(await withEvents(mealUndo({ date: args.date, slot: args.slot })))
           : name === 'log_food'
             ? JSON.stringify(await logFood(args))
           : name === 'food_and_weight'
@@ -516,8 +547,8 @@ async function handle(msg) {
   }
 }
 
-// Read-only key for Mo's desktop widgets (Übersicht on his Mac): it can only call these read tools.
-const WIDGET_TOOLS = ['food_and_weight', 'week', 'whoop', 'hevy', 'calls', 'summary', 'goals', 'disciplines'];
+// Key for Mo's desktop widgets (Übersicht on his Mac): the read tools plus the four meal buttons (log, skip, undo a planned meal).
+const WIDGET_TOOLS = ['next_meal', 'meal_done', 'meal_skip', 'meal_undo', 'food_and_weight', 'week', 'whoop', 'hevy', 'calls', 'summary', 'goals', 'disciplines'];
 function widgetAuthed(req) {
   const tok = process.env.MOOS_WIDGET_TOKEN || '';
   if (!tok) return false;
@@ -541,7 +572,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Disposition','inline; filename="Tasks.png"');
     return res.status(200).end(png);
   }
-  const full = authed(req);
+  full = authed(req);
   if (!full) {
     if (!widgetAuthed(req)) { res.status(401).json({ error: 'Unauthorized' }); return; }
     let b = req.body;

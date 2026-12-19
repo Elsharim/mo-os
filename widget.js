@@ -95,12 +95,78 @@ module.exports = async function (KEY) {
     w.addSpacer();
   }
   function smart(d) {
+    const mn = d.meal && d.meal.next;
+    if (mn && (mn.status !== "later" || mn.in_min <= 60)) return "meal";
     const m = d.next && d.next.in_min != null ? d.next.in_min : 9999;
     if (m <= 180) return "next";
     const hr = new Date().getHours(), f = d.food, behind = f.cal < f.cal_target * Math.min(1, Math.max(0, (hr - 10) / 14)) - 400;
     if (behind) return "food";
     if (!d.gym.today && d.gym.week < d.gym.target && hr >= 10 && hr < 20) return "gym";
     return "food";
+  }
+
+
+  // ---------- next meal (the fridge label to grab) ----------
+  const MEAL_URL = () => "scriptable:///run/" + encodeURIComponent(Script.name()) + "?meal=1";
+  function mealDots(stack, slots, S) {
+    const r = stack.addStack(); r.centerAlignContent();
+    (slots || []).forEach((x, i) => { const c = r.addImage(SFSymbol.named(x.state === "eaten" ? "circle.fill" : x.state === "skipped" ? "xmark.circle" : "circle").image); c.imageSize = new Size(S, S); c.tintColor = x.state === "eaten" ? P.orange : P.faint; if (i < 3) r.addSpacer(4); });
+  }
+  function smallMeal(w, d) {
+    const m = d.meal; bg(w, P.ink2, P.ink); w.url = MEAL_URL();
+    if (!m) return smallFood(w, d);
+    const top = w.addStack(); top.centerAlignContent(); label(top, "fork.knife", "Next meal", P.orange); top.addSpacer();
+    if (!m.next) { w.addSpacer(); T(w, "All done", 26, P.text, "heavy"); T(w, fmt(m.totals.cal) + " cal · " + m.totals.pro + "g", 12, P.dim, "semi"); w.addSpacer(); mealDots(w, m.slots, 11); return; }
+    const n = m.next; w.addSpacer(6);
+    T(w, n.label, 28, P.text, "heavy");
+    T(w, n.main, 13, P.text, "bold", { lines: 2, min: 0.8 });
+    w.addSpacer();
+    const b = w.addStack(); b.centerAlignContent();
+    T(b, n.at_label, 13, n.status === "late" ? P.orange : n.status === "now" || n.status === "soon" ? P.orange : P.dim, "bold"); b.addSpacer(); mealDots(b, m.slots, 9);
+  }
+  function mediumMeal(w, d) {
+    const m = d.meal; bg(w, P.ink2, P.ink); w.url = MEAL_URL();
+    if (!m) return mediumToday(w, d);
+    const row = w.addStack(); row.centerAlignContent();
+    const L = row.addStack(); L.layoutVertically();
+    const top = L.addStack(); top.centerAlignContent(); label(top, "fork.knife", m.next ? "Next meal · " + m.next.at_label : "Food", P.orange);
+    L.addSpacer(4);
+    if (m.next) {
+      const n = m.next;
+      T(L, n.label, 30, P.text, "heavy");
+      T(L, n.main, 14, P.text, "bold", { min: 0.75 });
+      T(L, (n.sides.length ? "+ " + n.sides.join(" + ") + " · " : "") + n.cal + " cal · " + n.pro + "g", 11, P.dim, "semi", { min: 0.7 });
+      L.addSpacer(5);
+      T(L, n.tip || (m.next_call && m.next_call.in_min < 240 ? "Next call " + m.next_call.at_label : "Tap when it's eaten"), 11, P.orange, "semi", { min: 0.7 });
+    } else { T(L, "All 4 done", 26, P.text, "heavy"); T(L, "nice. that's the day.", 12, P.dim, "semi"); }
+    row.addSpacer(10);
+    const R = row.addStack(); R.layoutVertically(); R.centerAlignContent();
+    const t = m.totals;
+    overlayCenter(R, ring(t.cal / (t.target_cal || 1), P.orange, P.trackDark, 84, 9), new Size(84, 84), k(t.cal), "of " + k(t.target_cal), 17);
+    R.addSpacer(5);
+    const pr = R.addStack(); pr.addSpacer(); T(pr, t.pro + "/" + t.target_pro + "g", 11, t.pro >= t.target_pro ? P.orange : P.dim, "bold"); pr.addSpacer();
+    R.addSpacer(4); const dr = R.addStack(); dr.addSpacer(); mealDots(dr, m.slots, 10); dr.addSpacer();
+  }
+  // Tapping a meal widget opens Scriptable on this sheet: one tap to log, half, skip or undo.
+  async function mealSheet() {
+    const call = async (body) => { const r = new Request(APP + "/api/life?view=meal"); r.headers = { Authorization: "Bearer " + KEY, "Content-Type": "application/json" }; r.timeoutInterval = 20; if (body) { r.method = "POST"; r.body = JSON.stringify(body); } return r.loadJSON(); };
+    let v; try { v = await call(); } catch (e) { const a = new Alert(); a.title = "Can't reach MO OS"; a.message = "Try again in a minute."; a.addCancelAction("OK"); await a.present(); return; }
+    if (v.error) { const a = new Alert(); a.title = "MO OS"; a.message = v.error; a.addCancelAction("OK"); await a.present(); return; }
+    const t = v.totals, n = v.next, a = new Alert();
+    const today = "Today " + fmt(t.cal) + " / " + fmt(t.target_cal) + " cal · " + t.pro + " / " + t.target_pro + "g";
+    if (n) {
+      a.title = n.label + " · " + n.main;
+      a.message = (n.sides.length ? "+ " + n.sides.join(" + ") + "\n" : "") + n.cal + " cal · " + n.pro + "g protein" + (n.tip ? "\n" + n.tip : "") + "\n\n" + today;
+      a.addAction("✓ Eaten"); a.addAction("Ate half"); a.addAction("Skip this meal"); a.addAction("Undo last");
+    } else { a.title = "All 4 meals done"; a.message = today; a.addAction("Undo last"); }
+    a.addCancelAction("Close");
+    const i = await a.present(); if (i < 0) return;
+    const pick = n ? ["done", "half", "skip", "undo"][i] : "undo";
+    let r; try { r = await call(pick === "half" ? { action: "done", portion: 0.5 } : { action: pick }); } catch (e) { r = { error: "Couldn't save. Try again." }; }
+    const b = new Alert(), nv = r.view || {}, nn = nv.next, nt = nv.totals || t;
+    b.title = r.error ? "Not saved" : r.logged ? "Logged " + r.logged : r.skipped ? "Skipped " + r.skipped : r.undone ? "Undid " + r.undone : r.already ? r.message : "Done";
+    b.message = r.error || ((nn ? "Next: " + nn.label + " · " + nn.main + " at " + nn.at_label : "That's all 4 today.") + "\nToday " + fmt(nt.cal) + " / " + fmt(nt.target_cal) + " cal · " + nt.pro + "g");
+    b.addCancelAction("OK"); await b.present();
   }
 
   // ---------- medium: today ----------
@@ -176,6 +242,7 @@ module.exports = async function (KEY) {
     T(w, "gym " + g.week + "/" + g.target, 12, Color.white(), "semi");
   }
 
+  if (!config.runsInWidget && args.queryParameters && args.queryParameters.meal) { await mealSheet(); Script.complete(); return; }
   const d = await load();
   const fam = config.widgetFamily || "large";
   const param = String(args.widgetParameter || "").toLowerCase().trim();
@@ -394,9 +461,10 @@ module.exports = async function (KEY) {
   else if (fam.startsWith("accessory")) lock(w, d, fam);
   else {
     // the Parameter works on every size: food, gym, next, now, smart, today, day
-    const one = { food: smallFood, gym: smallGym, next: smallNext, now: smallNow };
+    const one = { food: smallMeal, meal: smallMeal, eat: smallMeal, gym: smallGym, next: smallNext, now: smallNow };
     const p = param.replace(/[^a-z]/g, "");
-    if (one[p] || p === "smart" || (fam === "small" && !p)) {
+    if ((p === "meal" || p === "eat" || p === "food") && fam === "medium") { w.setPadding(16, 18, 16, 18); mediumMeal(w, d); }
+    else if (one[p] || p === "smart" || (fam === "small" && !p)) {
       w.setPadding(fam === "small" ? 16 : 20, fam === "small" ? 16 : 22, fam === "small" ? 16 : 20, fam === "small" ? 16 : 22);
       one[one[p] ? p : smart(d)](w, d);
     } else if (p === "today" || (fam === "medium" && p !== "day")) { w.setPadding(16, 18, 16, 18); mediumToday(w, d); }

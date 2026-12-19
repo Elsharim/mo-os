@@ -453,3 +453,6 @@ export function buildFoodPlan(daysMap, targets, today) {
     bulk: buildBulk(daysMap, T)
   };
 }
+
+// Shared with the meal plan (api/_meals.js) so meals land in the same store as log_food.
+export { load as loadHealthStore, save as saveHealthStore };

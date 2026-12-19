@@ -13,6 +13,7 @@ import { isConnected as gcalConnected, createEvent as gcalCreate, deleteEvent as
 import { storeMirror, readMirror } from './_mirror.js';
 import { storeSignals, readSignals } from './_signals.js';
 import { payBetween } from './_pay.js';
+import { mealView, mealDone, mealSkip, mealUndo, foodClock, tzOffsetString } from './_meals.js';
 
 function eq(a, b) { const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || '')); return y.length > 0 && x.length === y.length && timingSafeEqual(x, y); }
 function authed(req) {
@@ -59,6 +60,7 @@ async function glance() {
   const now = tasks.filter((t) => t.pri === 1 || t.pri === '1').map((t) => t.name);
   const c = work && !work.error ? work.today : null;
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(Date.parse(mon + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10); return { date: d, gym: ws.some((w) => w.date === d), future: d > today }; });
+  const meal = await mealView({ events: ev }).catch(() => null);
   const supp = !!(M && M.days && M.days[today] && (M.days[today].supplements || M.days[today]['supplements']));
   return {
     at: new Date().toISOString(), date: today,
@@ -67,6 +69,7 @@ async function glance() {
     food: { cal: plan ? plan.calories : 0, cal_target: plan ? plan.adjusted_daily_target : (T.calories || 3000), protein: plan ? plan.protein : 0, protein_target: plan ? plan.protein_target : (T.protein || 150) },
     gym: { week: week.length, target: T.workouts_per_week || 5, today: week.some((w) => w.date === today), last: ws[0] ? ws[0].date : null, days },
     supps: supp,
+    meal: meal ? { next: meal.next, done: meal.done, slots: meal.slots.map((x) => ({ label: x.label, state: x.state })), totals: meal.totals, next_call: meal.next_call } : null,
     now: now.slice(0, 4), now_count: now.length,
     events: ev.filter((e) => !/^busy$|sleep|lights out/i.test(e.title)).slice(0, 10).map((e) => ({ title: e.title, time: e.start, past: !!e.past }))
   };
@@ -79,6 +82,24 @@ export default async function handler(req, res) {
     if (!(eq(tok, process.env.WIDGET_TOKEN) || authed(req))) { res.status(401).json({ error: 'Unauthorized' }); return; }
     res.setHeader('Cache-Control', 'no-store');
     try { res.status(200).json(await glance()); } catch (e) { res.status(500).json({ error: String((e && e.message) || e) }); }
+    return;
+  }
+  // Phone meal buttons (Scriptable): GET = next meal, POST {action: done|skip|undo, slot?, portion?}. Same key as glance.
+  if (view0 === 'meal') {
+    const h = String(req.headers.authorization || ''); const tok = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+    if (!(eq(tok, process.env.WIDGET_TOKEN) || authed(req))) { res.status(401).json({ error: 'Unauthorized' }); return; }
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const cal = await calendarToday(tzOffsetString(foodClock().offMin), 4).catch(() => null);
+      const events = (cal && cal.events) || [];
+      if (req.method !== 'POST') { res.status(200).json(await mealView({ events })); return; }
+      let b = req.body; if (typeof b === 'string') { try { b = JSON.parse(b || '{}'); } catch (_) { b = {}; } }
+      const a = { slot: b && b.slot, portion: b && b.portion };
+      const r = b && b.action === 'skip' ? await mealSkip(a) : b && b.action === 'undo' ? await mealUndo(a) : b && b.action === 'done' ? await mealDone({ ...a, by: 'phone' }) : null;
+      if (!r) { res.status(400).json({ error: 'action must be done, skip or undo' }); return; }
+      r.view = await mealView({ events });
+      res.status(200).json(r);
+    } catch (e) { res.status(400).json({ error: String((e && e.message) || e) }); }
     return;
   }
   // Apps Script side: fetch pending calendar writes / ack them
