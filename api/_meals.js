@@ -90,7 +90,9 @@ export function slotStates(date, day, skips) {
       const portion = tagged[0].portion != null ? tagged[0].portion : 1;
       return { ...s, state: 'eaten', at: tagged[0].at, portion, by: 'tap' };
     }
-    if (skips && skips[s.label]) return { ...s, state: 'skipped', at: skips[s.label] };
+    const sk = skips && skips[s.label];
+    if (sk && typeof sk === 'object' && sk.ate) return { ...s, state: 'other', at: sk.at, ate: sk.ate };
+    if (sk) return { ...s, state: 'skipped', at: typeof sk === 'object' ? sk.at : sk };
     const re = FOODS[s.main_key].match;
     const hit = foods.find((f) => !f.slot && !used.has(f) && re && re.test(f.name || ''));
     if (hit) { used.add(hit); return { ...s, state: 'eaten', at: hit.at, portion: 1, by: 'log' }; }
@@ -163,7 +165,7 @@ export function buildMealView({ date, day, skips, targets, nowMs = Date.now(), e
       planned_left_cal: left.reduce((a, s) => a + s.cal, 0), planned_left_pro: left.reduce((a, s) => a + s.pro, 0),
       projected_cal: cal + left.reduce((a, s) => a + s.cal, 0), projected_pro: pro + left.reduce((a, s) => a + s.pro, 0)
     },
-    done: slots.filter((s) => s.state === 'eaten').length,
+    done: slots.filter((s) => s.state === 'eaten' || s.state === 'other').length,
     behind: slots.filter((s) => s.state === 'todo' && Date.parse(s.target_at) + 90 * 6e4 < nowMs).length,
     note: 'Label numbers from Everytable, sauce cups included.'
   };
@@ -212,18 +214,20 @@ export async function mealDone({ date, slot, portion, by } = {}) {
   return { logged: pick.label, portion: p, cal: Math.round(pick.cal * p), pro: Math.round(pick.pro * p), view: buildMealView({ date: d, day, skips, targets: s.targets }) };
 }
 
-export async function mealSkip({ date, slot } = {}) {
+// ate = he ate something else instead (Brock logs the real food with log_food).
+export async function mealSkip({ date, slot, ate } = {}) {
   const s = await loadHealthStore();
   const d = cleanDate(date);
   const day = s.days[d] || {};
   const skips = ((s.meal_skips = s.meal_skips || {})[d] = s.meal_skips[d] || {});
   const pick = pickSlot(d, day, skips, slot);
   if (pick.state === 'eaten') throw new Error(`${pick.label} is logged as eaten. Undo it first.`);
-  skips[pick.label] = new Date().toISOString();
+  const what = String(ate || '').trim().slice(0, 200);
+  skips[pick.label] = what ? { at: new Date().toISOString(), ate: what } : new Date().toISOString();
   const keys = Object.keys(s.meal_skips).sort();
   keys.slice(0, Math.max(0, keys.length - 60)).forEach((k) => delete s.meal_skips[k]);
   await saveHealthStore(s);
-  return { skipped: pick.label, view: buildMealView({ date: d, day, skips, targets: s.targets }) };
+  return { skipped: pick.label, ate: what || undefined, main: pick.main, view: buildMealView({ date: d, day, skips, targets: s.targets }) };
 }
 
 // Undo a slot (or the latest done one): removes its tapped entries, or clears a skip.
@@ -237,7 +241,7 @@ export async function mealUndo({ date, slot } = {}) {
   if (slot != null && slot !== '') target = states.find((x) => x.n === Number(String(slot).replace(/\D/g, '').slice(-1)));
   else target = states.filter((x) => x.state !== 'todo').sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))[0];
   if (!target || target.state === 'todo') throw new Error('Nothing to undo.');
-  if (target.state === 'skipped') { delete skips[target.label]; await saveHealthStore(s); return { undone: target.label, was: 'skipped', view: buildMealView({ date: d, day, skips, targets: s.targets }) }; }
+  if (target.state === 'skipped' || target.state === 'other') { delete skips[target.label]; await saveHealthStore(s); return { undone: target.label, was: 'skipped', view: buildMealView({ date: d, day, skips, targets: s.targets }) }; }
   if (target.by === 'log') throw new Error(`${target.label} was logged through Brock as "${target.main}". Remove it there with remove_food.`);
   const gone = (day.foods || []).filter((f) => f.slot === target.label);
   day.foods = (day.foods || []).filter((f) => f.slot !== target.label);

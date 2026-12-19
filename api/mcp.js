@@ -167,8 +167,8 @@ const TOOLS = [{
   inputSchema: { type: 'object', properties: { slot: { type: 'string', description: 'Optional: 1-4 or a label like THU 2. Default next meal.' }, portion: { type: 'number', description: 'Optional 0.1 to 1. Default 1.' }, date: { type: 'string', description: 'Optional YYYY-MM-DD food day.' } } }
 }, {
   name: 'meal_skip',
-  description: 'Mark a planned meal skipped (nothing logged) so the plan moves on. Default = the next meal.',
-  inputSchema: { type: 'object', properties: { slot: { type: 'string' }, date: { type: 'string' } } }
+  description: 'Mark a planned meal skipped (nothing logged) so the plan moves on. Default = the next meal. Pass ate when he ate something else instead; then also log that food with log_food.',
+  inputSchema: { type: 'object', properties: { slot: { type: 'string' }, date: { type: 'string' }, ate: { type: 'string', description: 'Optional: what he ate instead' } } }
 }, {
   name: 'meal_undo',
   description: 'Undo the latest meal_done or meal_skip (or a given slot): removes that slot\'s logged items or clears the skip.',
@@ -496,7 +496,7 @@ async function handle(msg) {
           : name === 'meal_done'
             ? JSON.stringify(await withEvents(mealDone({ date: args.date, slot: args.slot, portion: args.portion, by: full ? 'brock' : 'widget' })))
           : name === 'meal_skip'
-            ? JSON.stringify(await withEvents(mealSkip({ date: args.date, slot: args.slot })))
+            ? JSON.stringify(await withEvents(mealSkip({ date: args.date, slot: args.slot, ate: args.ate })))
           : name === 'meal_undo'
             ? JSON.stringify(await withEvents(mealUndo({ date: args.date, slot: args.slot })))
           : name === 'log_food'
